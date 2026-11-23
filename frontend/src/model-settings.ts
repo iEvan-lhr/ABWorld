@@ -1,3 +1,4 @@
+import { characterAI } from "./player/ai-setup.ts";
 import { modelBase, localModelHost } from "./model-base.ts";
 import { goBaseURL, goModel } from "./go-provider.ts";
 import { checkChat, models, type Connection } from "./workshop/model.ts";
@@ -55,6 +56,15 @@ export function modelSettings(release: () => void) {
   provider.value =
     saved("provider") === "custom" && saved("url") ? "custom" : "go";
   restore();
+  const initial = characterAI();
+  if (initial) {
+    provider.value = initial.go ? "go" : "custom";
+    url.value = initial.url;
+    url.readOnly = !!initial.go;
+    model.value = initial.model;
+    key.value = initial.key;
+    warn();
+  }
   function remember() {
     store("provider", provider.value);
     if (provider.value !== "go") store("url", url.value.trim());

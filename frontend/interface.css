@@ -718,3 +718,87 @@ body.immersive:not(.atGate)
 .galleryActions:has(> button[hidden]) {
   padding: 0;
 }
+body.atGate > #arrivalAI[open] {
+  visibility: visible;
+}
+#arrivalAI {
+  width: min(430px, 94vw);
+  padding: 24px;
+}
+#arrivalAI label,
+#lookChoices label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#arrivalAI label {
+  margin: 9px 0;
+}
+#arrivalAI p,
+#faceAIStatus {
+  font-size: 12px;
+}
+#arrivalAI footer {
+  margin-top: 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+#arrivalAI footer .cta {
+  color: white;
+  background: var(--jade);
+}
+#arrivalAI input,
+#arrivalAI select,
+#faceEntry select,
+#faceEntry textarea {
+  width: 100%;
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px;
+  font: inherit;
+}
+#lookChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+#faceFine,
+#faceAIDesign {
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+}
+#faceEntry summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+}
+#faceAIDesign textarea {
+  margin-top: 7px;
+  resize: vertical;
+}
+#faceAIStatus:empty,
+#arrivalAIStatus:empty {
+  display: none;
+}
+.faceControls {
+  min-width: 0;
+}
+@media (min-width: 741px) {
+  .faceControls {
+    max-height: 76dvh;
+    overflow: auto;
+  }
+}
+@media (max-width: 740px) {
+  #lookChoices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #faceCanvas {
+    height: min(27dvh, 230px);
+  }
+}

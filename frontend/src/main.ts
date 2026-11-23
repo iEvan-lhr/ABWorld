@@ -1,3 +1,5 @@
+import { adornments } from "./player/adornments.ts";
+import { baseFace } from "./player/face-schema.ts";
 import {
   myFace,
   shapeFace,
@@ -1064,7 +1066,7 @@ async function createRig(
     shapeFace(
       geometry,
       model.geometry.getAttribute("position") as T.BufferAttribute,
-      appearance,
+      { ...baseFace, ...appearance },
     );
     mats[0].color.set(skins[appearance.skin]);
     mats[1].color.set(robes[appearance.robe]);
@@ -1078,6 +1080,8 @@ async function createRig(
     mesh.add(b);
     return b;
   });
+  if (appearance)
+    adornments({ ...baseFace, ...appearance }, bones[1], bones[0]);
   mesh.bind(
     new T.Skeleton(
       bones,

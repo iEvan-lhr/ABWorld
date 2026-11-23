@@ -8,6 +8,20 @@ import (
 )
 
 type faceStyle struct {
+	EyeSize    float64 `json:"eyeSize"`
+	EyeTilt    float64 `json:"eyeTilt"`
+	Brow       float64 `json:"brow"`
+	NoseWidth  float64 `json:"noseWidth"`
+	Mouth      float64 `json:"mouth"`
+	Lip        float64 `json:"lip"`
+	Cheek      float64 `json:"cheek"`
+	Gender     int     `json:"gender"`
+	Hair       int     `json:"hair"`
+	Outfit     int     `json:"outfit"`
+	EyeShape   int     `json:"eyeShape"`
+	NoseShape  int     `json:"noseShape"`
+	MouthShape int     `json:"mouthShape"`
+
 	Version int     `json:"version"`
 	Width   float64 `json:"width"`
 	Jaw     float64 `json:"jaw"`
@@ -41,10 +55,10 @@ func (a *api) appearance(c echo.Context) error {
 		return c.JSON(200, f)
 	}
 	var f faceStyle
-	if decode(c, &f) != nil || f.Version != 1 || f.Skin < 0 || f.Skin > 4 || f.Robe < 0 || f.Robe > 5 {
+	if decode(c, &f) != nil || f.Version != 1 || f.Skin < 0 || f.Skin > 4 || f.Robe < 0 || f.Robe > 5 || f.Gender < 0 || f.Gender > 1 || f.Hair < 0 || f.Hair > 3 || f.Outfit < 0 || f.Outfit > 2 || f.EyeShape < 0 || f.EyeShape > 2 || f.NoseShape < 0 || f.NoseShape > 2 || f.MouthShape < 0 || f.MouthShape > 2 {
 		return fail(c, 400, "角色参数无效")
 	}
-	for _, v := range []float64{f.Width, f.Jaw, f.Eyes, f.Nose, f.Chin} {
+	for _, v := range []float64{f.Width, f.Jaw, f.Eyes, f.Nose, f.Chin, f.EyeSize, f.EyeTilt, f.Brow, f.NoseWidth, f.Mouth, f.Lip, f.Cheek} {
 		if math.IsNaN(v) || math.Abs(v) > 1 {
 			return fail(c, 400, "五官参数超出范围")
 		}
