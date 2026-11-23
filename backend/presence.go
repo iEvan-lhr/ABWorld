@@ -19,6 +19,7 @@ type motion struct {
 	Action string  `json:"action"`
 }
 type avatar struct {
+	Appearance *faceStyle `json:"appearance,omitempty"`
 	motion
 	ID   int    `json:"id"`
 	Name string `json:"name"`
@@ -48,10 +49,14 @@ func (world *liveWorld) serve(a *api, c echo.Context) error {
 	if err = a.db.QueryRow("SELECT no FROM citizens WHERE uid=?", u.ID).Scan(&no); err != nil {
 		return fail(c, 403, "请先入住洛阳城")
 	}
+	face, err := a.appearanceOf(u.ID)
+	if err != nil {
+		return err
+	}
 	session := token(c)
 	wsServer := websocket.Server{Handler: func(ws *websocket.Conn) {
 		ws.MaxPayloadBytes = 1024
-		peer := &livePeer{ws: ws, state: avatar{ID: u.ID, Name: u.Name}}
+		peer := &livePeer{ws: ws, state: avatar{ID: u.ID, Name: u.Name, Appearance: face}}
 		world.Lock()
 		old := world.peers[u.ID]
 		if old != nil {

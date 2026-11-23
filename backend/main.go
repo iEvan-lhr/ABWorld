@@ -122,7 +122,7 @@ func run() error {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE NOT NULL,salt TEXT NOT NULL,hash TEXT NOT NULL,progress TEXT,revision INTEGER DEFAULT 0);CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id INTEGER NOT NULL,expires INTEGER NOT NULL)`)
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE NOT NULL,salt TEXT NOT NULL,hash TEXT NOT NULL,progress TEXT,revision INTEGER DEFAULT 0);CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id INTEGER NOT NULL,expires INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS character_faces(uid INTEGER PRIMARY KEY, style TEXT NOT NULL)`)
 	if err != nil {
 		return err
 	}
@@ -189,6 +189,7 @@ func run() error {
 	})
 	world := &liveWorld{peers: map[int]*livePeer{}}
 	protected.GET("/world/online", func(c echo.Context) error { return world.serve(a, c) })
+	protected.Match([]string{"GET", "POST"}, "/character/appearance", a.appearance)
 	protected.GET("/world/time", func(c echo.Context) error {
 		return c.JSON(200, map[string]any{"epoch": time.Now().UnixMilli(), "rate": 1})
 	})
@@ -201,6 +202,15 @@ func run() error {
 	forward := func(c echo.Context) error {
 		r := c.Request()
 		u := c.Get("user").(user)
+		if strings.HasPrefix(r.URL.Path, "/api/civic/housing/claim/") {
+			face, err := a.appearanceOf(u.ID)
+			if err != nil {
+				return err
+			}
+			if face == nil {
+				return fail(c, 409, "请先保存角色外观")
+			}
+		}
 		allowed := trustedLocal(r)
 		for _, h := range []string{"X-World-Internal", "X-World-Uid", "X-World-Account", "X-World-Local", "X-World-Front", "X-World-Front-Local", "X-Forwarded-For", "Cookie"} {
 			r.Header.Del(h)

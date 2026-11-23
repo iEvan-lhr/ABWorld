@@ -146,7 +146,13 @@ export function conversation(
       gallery.append(b);
       images.observe(img);
     }
-    if (!works.length) gallery.textContent = "作品生成后会保存在这里。";
+    button("combineSelect").hidden = works.length < 2;
+    if (!works.length) {
+      const empty = document.createElement("p");
+      empty.className = "shelfEmpty";
+      empty.textContent = "暂无作品";
+      gallery.append(empty);
+    }
     get("assemblyControls").hidden = !choosing;
     button("assembleConfirm").disabled = busy || group.size < 2;
     button("assembleConfirm").textContent = `生成组合（${group.size}）`;

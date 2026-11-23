@@ -1,6 +1,8 @@
+import type { FaceStyle } from "./player/face.ts";
 import * as T from "three";
 import type { ActorRig } from "./types.ts";
 export interface Peer {
+  appearance?: FaceStyle;
   id: number;
   name: string;
   x: number;
@@ -22,7 +24,10 @@ export function connectPlayers(
     action: string;
   },
   isReady: () => boolean,
-  load: (id: number) => Promise<{ rig: ActorRig; release: () => void }>,
+  load: (
+    id: number,
+    appearance?: FaceStyle,
+  ) => Promise<{ rig: ActorRig; release: () => void }>,
   animate: (rig: ActorRig, action: string, phase: number) => void,
 ) {
   const online = location.protocol !== "file:",
@@ -187,7 +192,7 @@ export function connectPlayers(
       const slot = a;
       if (!slot.rig && !slot.loading && now >= slot.retry) {
         slot.loading = true;
-        void load(p.id)
+        void load(p.id, p.appearance)
           .then((model) => {
             if (avatars.get(p.id) !== slot) {
               model.release();

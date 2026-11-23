@@ -1,3 +1,4 @@
+import { createCharacter } from "./player/create-character.ts";
 import { chooseHousing } from "./housing-entry.ts";
 import type { Character } from "./player/character.ts";
 interface User {
@@ -109,6 +110,31 @@ export async function entry() {
       }
     };
     if (u) {
+      const editKey = "abworld.editAppearance." + u.id;
+      let edit = false;
+      try {
+        edit = sessionStorage.getItem(editKey) === "1";
+        sessionStorage.removeItem(editKey);
+      } catch {}
+      await createCharacter(u.name, edit);
+      const editButton = document.getElementById(
+        "editAppearance",
+      ) as HTMLButtonElement;
+      editButton.hidden = false;
+      editButton.onclick = async () => {
+        editButton.disabled = true;
+        try {
+          window.dispatchEvent(new Event("save-character"));
+          await flush();
+          sessionStorage.setItem(editKey, "1");
+          location.reload();
+        } catch (e) {
+          document.getElementById("itemMessage")!.textContent = (
+            e as Error
+          ).message;
+          editButton.disabled = false;
+        }
+      };
       const arrival = await chooseHousing(u.name);
       if (arrival) {
         const progress = JSON.parse(u.progress ?? '{"version":1}');

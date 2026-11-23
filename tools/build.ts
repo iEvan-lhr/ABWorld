@@ -66,6 +66,7 @@ const options: BuildOptions = {
               file,
               path.join(root, "frontend/index.html"),
               path.join(root, "frontend/hud.css"),
+              path.join(root, "frontend/interface.css"),
             ],
           };
         });
@@ -80,10 +81,13 @@ const options: BuildOptions = {
               /<\/script/gi,
               "<\\/script",
             );
-          const theme = await readFile(
-            path.join(root, "frontend/hud.css"),
-            "utf8",
-          );
+          const theme = (
+            await Promise.all(
+              ["hud.css", "interface.css"].map((file) =>
+                readFile(path.join(root, "frontend", file), "utf8"),
+              ),
+            )
+          ).join("\n");
           await writeFile(
             path.join(out, "index.html"),
             template

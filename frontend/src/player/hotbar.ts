@@ -13,7 +13,14 @@ export function hotbar(state: Character, use: (id: ItemId) => boolean) {
     null,
     null,
   ];
-  let selected = 0;
+  let selected = 0,
+    clearHint: ReturnType<typeof setTimeout> | undefined;
+  function expireHint() {
+    clearTimeout(clearHint);
+    clearHint = setTimeout(() => {
+      hint.textContent = "";
+    }, 2000);
+  }
   const buttons = ids.map((id, i) => {
     const b = document.createElement("button");
     const key = document.createElement("kbd"),
@@ -39,6 +46,7 @@ export function hotbar(state: Character, use: (id: ItemId) => boolean) {
     });
   }
   function select(i: number) {
+    expireHint();
     selected = (i + 9) % 9;
     const id = ids[selected];
     hint.textContent = id
@@ -47,6 +55,7 @@ export function hotbar(state: Character, use: (id: ItemId) => boolean) {
     render();
   }
   function activate() {
+    expireHint();
     const id = ids[selected];
     if (!id) {
       hint.textContent = "空栏位";

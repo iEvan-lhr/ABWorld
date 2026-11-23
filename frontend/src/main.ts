@@ -1,3 +1,10 @@
+import {
+  myFace,
+  shapeFace,
+  skins,
+  robes,
+  type FaceStyle,
+} from "./player/face.ts";
 import { connectPlayers } from "./online.ts";
 import { currentSave } from "./account.ts";
 import { loadCharacter } from "./player/character.ts";
@@ -1021,6 +1028,7 @@ async function createRig(
   trim: string | undefined,
   owner: Owner,
   lightweight = false,
+  appearance?: FaceStyle,
 ) {
   const folder = lightweight ? "people-low" : "people";
   const model = await borrow(
@@ -1050,7 +1058,19 @@ async function createRig(
         side: T.DoubleSide,
       }),
   );
-  const mesh = new T.SkinnedMesh(model.geometry, mats);
+  let geometry = model.geometry;
+  if (appearance) {
+    geometry = model.geometry.clone();
+    shapeFace(
+      geometry,
+      model.geometry.getAttribute("position") as T.BufferAttribute,
+      appearance,
+    );
+    mats[0].color.set(skins[appearance.skin]);
+    mats[1].color.set(robes[appearance.robe]);
+  }
+  const mesh = new T.SkinnedMesh(geometry, mats);
+  mesh.userData.ownsGeometry = !!appearance;
   mesh.scale.setScalar(height / 178.5);
   const bones = skeletonNames.map((name) => {
     const b = new T.Bone();
@@ -1095,6 +1115,7 @@ function animateRig(rig: ActorRig, action: string, phase: number) {
 function discardRig(rig: ActorRig) {
   rig.root.removeFromParent();
   rig.mesh.skeleton.dispose();
+  if (rig.mesh.userData.ownsGeometry) rig.mesh.geometry.dispose();
   for (const m of rig.mesh.material) m.dispose();
 }
 // All residents exist in this compact table from the first frame, independently of streamed tiles.
@@ -1411,6 +1432,8 @@ async function requirePlayer() {
       "#687e79",
       "#c9af84",
       playerOwner,
+      false,
+      myFace,
     );
     actorScene.add(player.rig.root);
     player.rig.root.visible = !player.first;
@@ -1582,6 +1605,16 @@ window.addEventListener("keydown", (e) => {
     e.target instanceof HTMLSelectElement
   )
     return;
+  if (
+    e.code === "KeyH" &&
+    !e.repeat &&
+    !character.open() &&
+    !document.querySelector("dialog[open]")
+  ) {
+    toggleImmersion();
+    e.preventDefault();
+    return;
+  }
   if (e.code === "KeyM") {
     e.preventDefault();
     if (!e.repeat) atlas.toggle();
@@ -1713,7 +1746,10 @@ canvas.addEventListener("lostpointercapture", () => {
   activeDrag = null;
 });
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") releaseLook();
+  if (event.key === "Escape") {
+    releaseLook();
+    if (document.body.classList.contains("immersive")) toggleImmersion();
+  }
 });
 window.addEventListener("blur", releaseLook);
 document.addEventListener("visibilitychange", () => {
@@ -1731,6 +1767,40 @@ for (const el of document.querySelectorAll<HTMLButtonElement>("[data-key]")) {
   };
   el.onlostpointercapture = () => keys.delete(el.dataset.key!);
 }
+function toggleImmersion() {
+  document.body.classList.toggle("immersive");
+  elImmersion.textContent = document.body.classList.contains("immersive")
+    ? "恢复界面　H"
+    : "沉浸模式　H";
+}
+const elImmersion = element<HTMLButtonElement>("#immersiveMode");
+elImmersion.onclick = toggleImmersion;
+const worldMenu = element<HTMLDetailsElement>("#worldMenu");
+worldMenu.addEventListener("toggle", () => {
+  if (worldMenu.open) {
+    releaseLook();
+    keys.clear();
+  }
+});
+worldMenu.addEventListener("click", (event) => {
+  if (event.target instanceof Element && event.target.closest("button"))
+    worldMenu.open = false;
+});
+document.addEventListener("pointerdown", (event) => {
+  if (
+    worldMenu.open &&
+    event.target instanceof Node &&
+    !worldMenu.contains(event.target)
+  )
+    worldMenu.open = false;
+});
+worldMenu.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    worldMenu.open = false;
+    worldMenu.querySelector("summary")?.focus();
+  }
+  event.stopPropagation();
+});
 const character = characterPanel(
   () => {
     releaseLook();
@@ -1800,7 +1870,7 @@ const updateOnline = connectPlayers(
   actorScene,
   player,
   () => ready,
-  async (id) => {
+  async (id, appearance) => {
     const owner = { refs: new Set<string>() };
     try {
       const rig = await createRig(
@@ -1811,6 +1881,7 @@ const updateOnline = connectPlayers(
         "#c9af84",
         owner,
         true,
+        appearance,
       );
       return {
         rig,

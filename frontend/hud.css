@@ -907,7 +907,870 @@ header button {
     padding: 10px;
   }
 }
-#housingEntry select{width:100%;padding:7px}#housingList{max-height:42dvh;overflow:auto}#housingList article{margin-top:9px;padding:10px;border:1px solid var(--line);background:#fffaf0}#housingList article p,#housingHint{font-size:12px}#housingList article button,#restoreVacant{background:var(--jade);color:var(--paper)}
-#repairPicker{padding:0;width:min(510px,94vw);max-height:88dvh;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px}.repairChoices{padding:14px 18px}.repairChoices label{display:grid;gap:4px;margin-top:9px}.repairChoices select{width:100%}#repairMap{height:185px;width:100%;border-radius:5px;cursor:crosshair}#repairDetails{font-size:13px;line-height:1.55}
+#housingEntry select {
+  width: 100%;
+  padding: 7px;
+}
+#housingList {
+  max-height: 42dvh;
+  overflow: auto;
+}
+#housingList article {
+  margin-top: 9px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: #fffaf0;
+}
+#housingList article p,
+#housingHint {
+  font-size: 12px;
+}
+#housingList article button,
+#restoreVacant {
+  background: var(--jade);
+  color: var(--paper);
+}
+#repairPicker {
+  padding: 0;
+  width: min(510px, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.repairChoices {
+  padding: 14px 18px;
+}
+.repairChoices label {
+  display: grid;
+  gap: 4px;
+  margin-top: 9px;
+}
+.repairChoices select {
+  width: 100%;
+}
+#repairMap {
+  height: 185px;
+  width: 100%;
+  border-radius: 5px;
+  cursor: crosshair;
+}
+#repairDetails {
+  font-size: 13px;
+  line-height: 1.55;
+}
 
-#onlineCount{color:#286c68;font-size:11px}#atlasPlayers{max-width:120px;font-size:12px}@media(max-width:620px){#atlasPlayers{max-width:88px}}
+#onlineCount {
+  color: #286c68;
+  font-size: 11px;
+}
+#atlasPlayers {
+  max-width: 120px;
+  font-size: 12px;
+}
+@media (max-width: 620px) {
+  #atlasPlayers {
+    max-width: 88px;
+  }
+}
+#gate.onboarding > .gateCard,
+#gate.houseStage > .gateCard {
+  display: none;
+}
+#faceEntry {
+  background: #f7f3e8;
+  width: min(720px, 95vw);
+  max-height: 92dvh;
+  overflow: auto;
+  border-radius: 9px;
+  color: #294538;
+  box-shadow: 0 12px 55px #18262066;
+}
+.onboardTitle,
+.homeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #294e40;
+  color: #f6efd9;
+  padding: 16px 20px;
+}
+.onboardTitle span {
+  font-size: 12px;
+}
+.faceBody {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+  padding: 18px;
+}
+#faceCanvas {
+  width: 100%;
+  height: 340px;
+  border-radius: 7px;
+  cursor: ew-resize;
+}
+.faceViews {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.faceViews button,
+.faceControls button {
+  border: 1px solid #b6b9a5;
+  margin: 3px 1px;
+}
+.faceControls h2 {
+  margin: 0 0 10px;
+}
+.faceControls h3 {
+  margin: 10px 0 2px;
+  font-size: 13px;
+}
+#faceTraits label {
+  display: grid;
+  grid-template-columns: 66px 1fr 26px;
+  align-items: center;
+  font-size: 13px;
+  gap: 4px;
+  margin: 8px 0;
+}
+#faceTraits input {
+  width: 100%;
+  accent-color: #416953;
+}
+#faceTraits output {
+  text-align: right;
+}
+.swatches {
+  display: flex;
+  gap: 4px;
+}
+.swatches button {
+  width: 29px;
+  height: 25px;
+  border: 2px solid transparent;
+  border-radius: 5px;
+}
+.swatches button[aria-pressed="true"] {
+  outline: 2px solid #927441;
+  border-color: #fff9e4;
+}
+#faceNote {
+  font-size: 12px;
+}
+#faceConfirm {
+  width: 100%;
+  background: #325842;
+  color: white;
+}
+#gate.houseStage {
+  padding: 0;
+}
+#housingEntry {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f6f8f3;
+  color: #2c4638;
+}
+.homeBar {
+  justify-content: flex-start;
+  background: #fffdf6;
+  color: #244a3b;
+  border-bottom: 1px solid #c5d0bf;
+}
+.homeBar input,
+.homeBar select {
+  font: inherit;
+  padding: 8px;
+  border: 1px solid #c8d2c5;
+  border-radius: 4px;
+}
+.homeBar #housingDistrict {
+  width: auto;
+}
+.homeBar #housingUser {
+  margin-left: auto;
+}
+.homeBrowse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  flex: 1;
+  min-height: 0;
+}
+#homeViewport {
+  position: relative;
+  overflow: hidden;
+}
+#homeAtlas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+#homePins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.listingPin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: #398969;
+  color: white;
+  pointer-events: auto;
+  font-weight: 600;
+  padding: 7px 11px;
+  white-space: nowrap;
+  border-radius: 4px;
+  box-shadow: 0 2px 7px #234a3733;
+}
+.listingPin:after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: calc(50% - 5px);
+  border-top: 6px solid #398969;
+  border-inline: 5px solid transparent;
+}
+.listingPin[data-selected="true"],
+.listingPin:hover {
+  background: #a86032 !important;
+  color: #fff;
+}
+.listingPin[data-selected="true"]:after {
+  border-top-color: #a86032;
+}
+#mapBreadcrumb,
+.housingZoom {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  background: #fffdf5ed;
+  border-radius: 4px;
+}
+.housingZoom {
+  left: auto;
+  top: auto;
+  bottom: 14px;
+  right: 12px;
+  display: grid;
+}
+.housingShelf {
+  position: static !important;
+  display: block !important;
+  pointer-events: auto !important;
+  padding: 16px;
+  background: #fffdf6;
+  overflow: auto;
+  font-size: 14px;
+}
+.housingShelf #housingList {
+  max-height: none;
+  display: grid;
+  gap: 7px;
+}
+.listingRow {
+  text-align: left;
+  padding: 10px 7px;
+  border-bottom: 1px solid #ddd;
+}
+.housingShelf button {
+  width: auto;
+}
+#housingHint {
+  line-height: 1.6;
+}
+@media (max-width: 650px) {
+  .faceBody {
+    grid-template-columns: 1fr;
+    padding: 10px;
+    gap: 8px;
+  }
+  #faceCanvas {
+    height: 195px;
+  }
+  .faceControls h2 {
+    font-size: 16px;
+  }
+  .homeBar {
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 8px;
+  }
+  .homeBar input {
+    width: 47%;
+  }
+  .homeBrowse {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(200px, 1.7fr) minmax(140px, 1fr);
+  }
+  .housingShelf {
+    padding: 10px;
+  }
+  .homeBar h1 {
+    font-size: 18px;
+  }
+}
+/* Full-screen arrival studio and map browser */
+#gate.onboarding {
+  background: radial-gradient(ellipse at 24% 30%, #314d49, #112321 67%);
+  padding: clamp(10px, 3vh, 38px);
+  overflow: auto;
+}
+.onboarding #faceEntry {
+  width: min(1120px, 96vw);
+  max-height: 94dvh;
+  background: #fbfbf6;
+  border: 1px solid #92a09a55;
+  border-radius: 18px;
+  overflow: auto;
+  box-shadow: 0 28px 100px #06120f59;
+  color: #223b35;
+}
+.arrivalBrand,
+.housingBrand strong {
+  font:
+    650 17px/1.2 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.045em;
+}
+.arrivalBrand {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fbfbf6;
+  color: #254c42;
+  padding: 18px clamp(18px, 3vw, 40px);
+  border-bottom: 1px solid #dfe4db;
+}
+.arrivalBrand nav {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font: 12px system-ui;
+  letter-spacing: 0.03em;
+  color: #687970;
+}
+.arrivalBrand nav b {
+  color: #275e4d;
+}
+.arrivalBrand nav i {
+  width: 34px;
+  height: 1px;
+  background: #b6c6ba;
+}
+.faceBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(315px, 0.9fr);
+  gap: 0;
+  padding: 0;
+}
+.portraitSet {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 49% 42%,
+    #779088 0%,
+    #435f59 38%,
+    #203b37 83%
+  );
+}
+.portraitSet:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(140deg, #c7ddd514, transparent 45%);
+  z-index: -1;
+}
+#faceCanvas {
+  display: block;
+  width: 100%;
+  height: clamp(420px, 66vh, 670px);
+  border-radius: 0;
+  touch-action: none;
+}
+.portraitName {
+  position: absolute;
+  bottom: 26px;
+  left: 28px;
+  right: 140px;
+  color: #f3f6ed;
+  pointer-events: none;
+}
+.portraitName h2 {
+  font:
+    550 clamp(16px, 2vw, 25px) / 1.2 system-ui,
+    sans-serif;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  margin: 0;
+  text-shadow: 0 2px 15px #18302f;
+}
+.faceViews {
+  position: absolute;
+  bottom: 19px;
+  right: 18px;
+  border-radius: 24px;
+  background: #172e29bb;
+  border: 1px solid #b8d3c144;
+  display: flex;
+  padding: 2px;
+}
+.faceViews button {
+  color: #fff8e8;
+  border: 0;
+  border-radius: 20px;
+  margin: 0;
+  padding: 7px 11px;
+  font-size: 12px;
+}
+.faceViews button:hover {
+  background: #46685c;
+}
+.faceControls {
+  align-self: center;
+  padding: clamp(22px, 3.2vw, 48px);
+  font-family: Inter, system-ui, "Microsoft YaHei", sans-serif;
+}
+.editorTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.editorTitle h1 {
+  font: 600 clamp(25px, 2.5vw, 35px) / 1.23 var(--serif);
+  letter-spacing: 0.04em;
+  color: #203c33;
+}
+.faceControls #faceRandom {
+  background: transparent;
+  border: 1px solid #d1dbd2;
+  border-radius: 18px;
+  padding: 7px 11px;
+  color: #405e51;
+  font-size: 12px;
+}
+.faceControls h3 {
+  margin: 24px 0 13px;
+  font:
+    650 13px system-ui,
+    sans-serif;
+  color: #425a4f;
+}
+#faceTraits label {
+  grid-template-columns: 70px minmax(54px, 1fr) 34px;
+  gap: 12px;
+  font-size: 13px;
+  margin: 13px 0;
+}
+#faceTraits input {
+  height: 4px;
+  accent-color: #376b59;
+  cursor: pointer;
+}
+#faceTraits output {
+  font:
+    12px ui-monospace,
+    monospace;
+  color: #516554;
+  background: #edf1eb;
+  border-radius: 5px;
+  padding: 4px;
+  text-align: center;
+}
+.paletteRows {
+  display: grid;
+  gap: 0;
+  border-top: 1px solid #dce2db;
+  margin-top: 18px;
+}
+.paletteRows > div {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-top: 12px;
+}
+.paletteRows h3 {
+  margin: 0;
+  min-width: 38px;
+}
+.swatches {
+  gap: 7px;
+}
+.swatches button {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  margin: 0;
+}
+.swatches button[aria-pressed="true"] {
+  outline: 2px solid #355e4f;
+  border: 2px solid #fff;
+}
+#faceConfirm {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #244f42;
+  color: white;
+  font-weight: 600;
+  text-align: left;
+}
+#faceConfirm span {
+  float: right;
+}
+.faceControls #faceNote:empty {
+  display: none;
+}
+#housingEntry {
+  font-family: Inter, system-ui, "Microsoft YaHei", sans-serif;
+  background: #f7f9f6;
+}
+.homeBar {
+  position: relative;
+  z-index: 1;
+  gap: 24px;
+  padding: 14px 24px;
+  background: #fdfefa;
+  border-bottom: 1px solid #d7dfd7;
+  box-shadow: 0 2px 14px #14372b0a;
+}
+.housingBrand {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+.housingBrand strong {
+  color: #215548;
+  white-space: nowrap;
+}
+.housingBrand h1 {
+  border-left: 1px solid #ced8d2;
+  padding-left: 19px;
+  font: 600 23px/1.1 var(--serif);
+  white-space: nowrap;
+}
+.mapFilters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.homeBar .mapFilters input,
+.homeBar .mapFilters select {
+  border: 1px solid #dce3da;
+  background: #f2f5f1;
+  border-radius: 9px;
+  height: 38px;
+  font-size: 13px;
+}
+.homeBar .mapFilters input {
+  width: clamp(190px, 25vw, 330px);
+  padding-inline: 13px;
+}
+.housingAccount {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.housingAccount span {
+  overflow: hidden;
+  max-width: 125px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.housingAccount button {
+  color: #586b62;
+}
+.homeBrowse {
+  grid-template-columns: minmax(0, 1fr) clamp(285px, 29vw, 390px);
+}
+#homeViewport {
+  background: #e6edeb;
+}
+#mapBreadcrumb {
+  left: 16px;
+  top: 15px;
+  box-shadow: 0 3px 14px #17382d12;
+  border: 1px solid #d4ddd5;
+  border-radius: 22px;
+  padding: 2px 6px;
+  background: #fffffff2;
+}
+#mapBreadcrumb button {
+  font-size: 12px;
+  padding: 6px 7px;
+  color: #456356;
+}
+#mapBreadcrumb button + button:before {
+  content: "›";
+  color: #90a298;
+  margin-right: 8px;
+}
+.mapCompass {
+  position: absolute;
+  top: 16px;
+  right: 15px;
+  background: #fffffff3;
+  border: 1px solid #d3dcd5;
+  border-radius: 20px;
+  padding: 7px 9px;
+  font-size: 11px;
+  color: #496452;
+}
+#listingScale {
+  position: absolute;
+  bottom: 17px;
+  left: 16px;
+  text-align: center;
+  font: 10px system-ui;
+  color: #3e554a;
+  border-bottom: 2px solid #52695d;
+}
+.housingZoom {
+  overflow: hidden;
+  bottom: 15px;
+  right: 16px;
+  border: 1px solid #d0dad2;
+  border-radius: 9px;
+  box-shadow: 0 2px 12px #183b2a18;
+}
+.housingZoom button {
+  padding: 6px 10px;
+  font-size: 17px;
+}
+.housingZoom button + button {
+  border-top: 1px solid #dbe2d9;
+}
+.listingPin {
+  background: #28795b;
+  color: #fff;
+  box-shadow: 0 3px 10px #1d483434;
+  border: 1px solid #ffffff90;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font:
+    500 13px/1.2 system-ui,
+    sans-serif;
+}
+.listingPin strong {
+  font-weight: 650;
+}
+.listingPin small {
+  display: inline-block;
+  margin-left: 7px;
+  border-left: 1px solid #ffffff53;
+  padding-left: 7px;
+  font-size: 11px;
+  color: #f0f8ed;
+}
+.listingPin:after {
+  border-top-color: #28795b;
+}
+.housingShelf {
+  border-left: 1px solid #dce3da;
+  background: #fafbf7;
+  line-height: 1.5;
+  padding: 18px !important;
+}
+.shelfHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.shelfHeader h2 {
+  font: 600 20px var(--serif);
+  margin: 0;
+}
+.shelfHeader button {
+  border: 1px solid #d6dfd6;
+  border-radius: 16px;
+  padding: 5px 11px;
+  color: #4c6557;
+}
+#housingHint {
+  color: #637066;
+  font-size: 12px;
+  margin: 10px 0 16px;
+}
+#housingList .listingRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 12px;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  border: 1px solid #dfe5db;
+  border-radius: 9px;
+  padding: 11px;
+  background: #fff;
+}
+#housingList .listingRow:hover {
+  background: #edf4ea;
+}
+.listingRow strong,
+.listingRow small {
+  display: block;
+}
+.listingRow strong {
+  font:
+    600 14px system-ui,
+    sans-serif;
+}
+.listingRow small {
+  color: #64756a;
+  font-size: 11px;
+  margin-top: 3px;
+}
+.planGlyph {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  background:
+    linear-gradient(#6d8b78, #6d8b78) center 6px / 21px 7px no-repeat,
+    linear-gradient(#98af95, #98af95) 5px 16px / 6px 12px no-repeat,
+    linear-gradient(#98af95, #98af95) 23px 16px / 6px 12px no-repeat,
+    #e5ede1;
+}
+.housingShelf #housingList .selectedListing {
+  padding: 15px;
+  border: 1px solid #9fbca6;
+  border-radius: 10px;
+  background: #f3f7f0;
+  margin: 0 0 5px;
+}
+.selectedListing h3 {
+  font: 600 21px var(--serif);
+  margin: 0;
+}
+.homeFacts {
+  display: flex;
+  gap: 25px;
+  margin: 13px 0;
+}
+.homeFacts strong,
+.homeFacts small {
+  display: block;
+}
+.homeFacts strong {
+  font-size: 15px;
+}
+.homeFacts small {
+  font-size: 11px;
+  color: #66776a;
+}
+.housingShelf #housingList .selectedListing .cta {
+  width: 100%;
+  border-radius: 7px;
+  background: #285440;
+  color: white;
+  padding: 9px;
+}
+@media (max-width: 740px) {
+  .onboarding #faceEntry {
+    width: min(94vw, 540px);
+  }
+  .arrivalBrand {
+    padding: 12px 16px;
+  }
+  .faceBody {
+    display: block;
+  }
+  .faceControls {
+    padding: 16px 20px;
+  }
+  .editorTitle h1 {
+    font-size: 22px;
+  }
+  #faceCanvas {
+    height: clamp(180px, 32dvh, 285px);
+  }
+  .portraitName {
+    bottom: 14px;
+    left: 16px;
+  }
+  .faceViews {
+    bottom: 10px;
+  }
+  .faceControls h3 {
+    margin: 12px 0 7px;
+  }
+  #faceTraits label {
+    margin: 6px 0;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .paletteRows {
+    margin-top: 12px;
+  }
+  .paletteRows h3 {
+    margin: 0;
+  }
+  .homeBar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .housingBrand {
+    gap: 12px;
+  }
+  .housingBrand h1 {
+    font-size: 18px;
+    padding-left: 12px;
+  }
+  .housingAccount {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .housingAccount span {
+    max-width: 75px;
+  }
+  .mapFilters {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .homeBar .mapFilters input {
+    flex: 1;
+    width: 1px;
+  }
+  .homeBrowse {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(230px, 1.6fr) minmax(125px, 1fr);
+  }
+  .housingShelf {
+    border-top: 1px solid #d7ded5;
+    padding: 12px !important;
+  }
+  #housingList .listingRow {
+    padding: 7px 9px;
+  }
+  .shelfHeader h2 {
+    font-size: 17px;
+  }
+  #housingHint {
+    margin: 6px 0 10px;
+  }
+}
+@media (max-width: 740px) {
+  #gate.onboarding {
+    padding: 10px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .onboarding #faceEntry {
+    width: min(100%, 540px);
+    max-height: calc(100dvh - 20px);
+  }
+}
