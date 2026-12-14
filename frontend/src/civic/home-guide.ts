@@ -2,6 +2,7 @@ import * as T from "three";
 export type Place = { x: number; z: number; y: number };
 export const homeMap: {
   home?: { x: number; z: number };
+  site?: { id: number; x: number; z: number };
   route: Place[];
   revision: number;
 } = { route: [], revision: 0 };
@@ -27,6 +28,28 @@ export function paintHome(
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = "#a54a30";
     ctx.stroke();
+  }
+  if (homeMap.site) {
+    const { x, z, id } = homeMap.site,
+      px = projectX(x),
+      pz = projectZ(z);
+    ctx.fillStyle = "#996b37";
+    ctx.strokeStyle = "#fff3d9";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px, pz - 7);
+    ctx.lineTo(px + 6, pz);
+    ctx.lineTo(px, pz + 7);
+    ctx.lineTo(px - 6, pz);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    if (label) {
+      ctx.textAlign = "left";
+      ctx.font = "600 12px system-ui";
+      ctx.strokeText(`${id + 1} 号院`, px + 9, pz);
+      ctx.fillText(`${id + 1} 号院`, px + 9, pz);
+    }
   }
   if (home) {
     const x = projectX(home.x),
@@ -79,11 +102,19 @@ export function homeGuide(scene: T.Scene, player: Place & { angle: number }) {
     active = false;
     pending = false;
     route = [];
+    homeMap.site = undefined;
     setRoute([]);
     hud.hidden = true;
   }
+  function navigate(site?: { id: number; x: number; z: number }) {
+    cancel();
+    homeMap.site = site;
+    setRoute([]);
+    void plan();
+  }
   async function plan() {
     if (
+      !homeMap.site &&
       homeMap.home &&
       Math.abs(player.x - homeMap.home.x) < 7 &&
       player.z <= homeMap.home.z &&
@@ -98,11 +129,13 @@ export function homeGuide(scene: T.Scene, player: Place & { angle: number }) {
     active = true;
     pending = true;
     hud.hidden = false;
-    info.textContent = "正在寻找回家的街巷…";
+    info.textContent = homeMap.site
+      ? `正在寻找前往 ${homeMap.site.id + 1} 号院的街巷…`
+      : "正在寻找回家的街巷…";
     lastPlan = performance.now();
     try {
       const r = await fetch(
-        `/api/civic/route?x=${player.x}&z=${player.z}&y=${player.y}`,
+        `/api/civic/route?x=${player.x}&z=${player.z}&y=${player.y}${homeMap.site ? `&plot=${homeMap.site.id}` : ""}`,
         { cache: "no-store" },
       );
       const data = await r.json();
@@ -130,11 +163,13 @@ export function homeGuide(scene: T.Scene, player: Place & { angle: number }) {
         Math.hypot(player.x - homeMap.home.x, player.z - homeMap.home.z) < 160;
     if (!active || !route.length) return;
     const dest = route.at(-1)!;
-    if (distance(player, dest) < 0.8) {
+    if (distance(player, dest) < 1.35) {
       active = false;
       route = [];
       setRoute([]);
-      info.textContent = "已到家 · 我的住宅";
+      info.textContent = homeMap.site
+        ? `已到 ${homeMap.site.id + 1} 号院 · 门旁有工牌`
+        : "已到家 · 我的住宅";
       return;
     }
     while (index < route.length - 1 && distance(player, route[index]) < 1.3)
@@ -164,7 +199,7 @@ export function homeGuide(scene: T.Scene, player: Place & { angle: number }) {
         Math.sin(player.angle - yaw),
         Math.cos(player.angle - yaw),
       );
-    info.textContent = `${Math.abs(delta) < 0.5 ? "直行" : Math.abs(delta) > 2.5 ? "转身" : delta > 0 ? "向右" : "向左"}　·　回家还有 ${Math.ceil(metres)} 米`;
+    info.textContent = `${Math.abs(delta) < 0.5 ? "直行" : Math.abs(delta) > 2.5 ? "转身" : delta > 0 ? "向右" : "向左"}　·　${homeMap.site ? `${homeMap.site.id + 1} 号院` : "回家"}还有 ${Math.ceil(metres)} 米`;
     setRoute([
       { x: player.x, y: player.y, z: player.z },
       ...route.slice(index),
@@ -213,6 +248,15 @@ export function homeGuide(scene: T.Scene, player: Place & { angle: number }) {
     scene.add(sign);
   }
   stop.onclick = cancel;
-  start.onclick = () => void plan();
-  return { mark, update, plan };
+  start.onclick = () => navigate();
+  return {
+    mark,
+    update,
+    arrive: (id: number) => {
+      if (homeMap.site?.id === id) cancel();
+    },
+    plan: () => navigate(),
+    visit: (id: number, gate: { gateX: number; gateZ: number }) =>
+      navigate({ id, x: gate.gateX, z: gate.gateZ }),
+  };
 }

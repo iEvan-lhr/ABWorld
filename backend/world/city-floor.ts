@@ -3,12 +3,12 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { terrainHeight } from "../../frontend/src/workshop/site.ts";
 import { resolveSupport } from "../../frontend/src/physics/collision.ts";
-export function cityFloor(root: string) {
+export function cityCells(root: string) {
   const tiles = new Map<
     string,
     { a: Float32Array; grid: Map<string, number[]> }
   >();
-  function floor(x: number, z: number, y: number) {
+  return function cells(x: number, z: number): [Float32Array, number[]] | null {
     const key = `${Math.floor(x / 128)}_${Math.floor(z / 128)}`;
     let tile = tiles.get(key);
     if (!tile) {
@@ -59,14 +59,18 @@ export function cityFloor(root: string) {
       if (tiles.size >= 16) tiles.delete(tiles.keys().next().value!);
       tiles.set(key, tile);
     }
-    return resolveSupport(
+    return [
       tile.a,
       tile.grid.get(Math.floor(x / 16) + "," + Math.floor(z / 16)) ?? [],
-      x,
-      z,
-      y,
-      terrainHeight(x, z),
-    );
-  }
-  return floor;
+    ];
+  };
+}
+export function cityFloor(root: string) {
+  const cells = cityCells(root);
+  return (x: number, z: number, y: number) => {
+    const cell = cells(x, z);
+    return cell
+      ? resolveSupport(cell[0], cell[1], x, z, y, terrainHeight(x, z))
+      : null;
+  };
 }

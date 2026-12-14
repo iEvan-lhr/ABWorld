@@ -13,6 +13,8 @@ pnpm dev
 
 默认从 5173 开始，遇到占用就尝试下一个端口。请打开终端打印的开发地址。设置 `PORT` 环境变量可指定固定端口。修改 TypeScript 后会自动重新构建，刷新页面即可查看。
 
+本地 `pnpm dev` 启动时提供最多 8 套由「本地测试工匠」修缮的样例院落，供新账号在选宅地图中领取。待入住账号遇到空房源列表时会补充样例院落。设置 `ABWORLD_DEV_HOUSING=0` 可测试真实的房源短缺场景。正式部署默认只开放玩家修缮的房屋。
+
 ## 前后端开发
 
 `pnpm dev` 启动 Echo API、内部世界计算进程与前端开发服务器，打开终端打印的「开发预览」地址。前端在 `frontend/`，Go 模块在 `backend/`。Echo 负责公开 API 路由、账号密码验证、会话、版本化存档、世界时间、住宅列表和 Go 订阅连接。`backend/world/` 中的 TypeScript 工作进程承担地图寻路、生成任务、作品登记、交易与物件授权。工作进程通过本机端口和随机内部令牌与 Echo 通信。
@@ -48,6 +50,8 @@ pnpm audit:collision --write
 `frontend/src/main.ts` 管理渲染、街区流送、人物和输入。`frontend/src/types.ts` 定义资源与运行时类型。`frontend/src/physics/collision.ts` 管理静态通行与动态角色碰撞。`tools/build.ts` 生成离线入口和内嵌 Worker。`tests/scene.test.ts` 在实际资源包中检查宫门、南渠桥、台阶、院落物件和园池。
 
 ## 角色与背包
+
+捏脸预设、账号字段、新目标的烘焙和衣橱扩展方式见[角色扩展指南](PORTRAITS.md)。
 
 按 B 或点击状态栏打开背包。奔跑消耗精力，休息时恢复。饥饿值越高代表越饿。初始道具有粟饼、茶汤和药散。登录角色保存到账号数据库，离线角色保存在当前浏览器。四项基础属性和道具数值定义在 `frontend/src/player/character.ts`。
 

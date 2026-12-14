@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   baseFace,
+  looks,
   readGeneratedFace,
 } from "../frontend/src/player/face-schema.ts";
 test("partial AI face changes preserve existing sliders and reject invalid presets", () => {
@@ -15,7 +16,8 @@ test("partial AI face changes preserve existing sliders and reject invalid prese
   assert.equal(next.hair, 2);
   assert.equal(current.hair, 0);
   for (const patch of [
-    { hair: 10 },
+    { hair: looks.hair.length },
+    { outfit: looks.outfit.length },
     { mouth: 2 },
     { gender: 0.5 },
     { hair: "双髻" },

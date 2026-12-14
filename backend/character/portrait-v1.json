@@ -1,0 +1,573 @@
+{
+  "saveVersion": 1,
+  "morphVersion": 1,
+  "choiceMax": {
+    "skin": 4,
+    "gender": 1
+  },
+  "regions": {
+    "骨相": {
+      "width": {
+        "label": "脸宽",
+        "reach": 0.52,
+        "neutral": 0,
+        "target": {
+          "stem": "head/head-scale-horiz",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.64
+        }
+      },
+      "faceLength": {
+        "label": "面部长度",
+        "reach": 0.42,
+        "neutral": 0,
+        "target": {
+          "stem": "head/head-scale-vert",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.48
+        }
+      },
+      "temple": {
+        "label": "太阳穴宽度",
+        "reach": 0.45,
+        "neutral": 0,
+        "target": {
+          "stem": "forehead/forehead-temple",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.64
+        }
+      },
+      "foreheadSlope": {
+        "label": "额头前倾",
+        "reach": 0.48,
+        "neutral": 0,
+        "target": {
+          "stem": "forehead/forehead-trans",
+          "negative": "backward",
+          "positive": "forward",
+          "gain": 0.6
+        }
+      },
+      "cheek": {
+        "label": "颧骨宽度",
+        "reach": 0.5,
+        "neutral": 0,
+        "target": {
+          "stem": "cheek/$-cheek-bones",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.65
+        }
+      },
+      "cheekHeight": {
+        "label": "颧骨高度",
+        "reach": 0.43,
+        "neutral": 0,
+        "target": {
+          "stem": "cheek/$-cheek-trans",
+          "negative": "down",
+          "positive": "up",
+          "gain": 0.68
+        }
+      },
+      "cheekVolume": {
+        "label": "面颊饱满度",
+        "reach": 0.38,
+        "neutral": 0,
+        "target": {
+          "stem": "cheek/$-cheek-volume",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.78
+        }
+      }
+    },
+    "下颌": {
+      "jaw": {
+        "label": "下颌宽度",
+        "reach": 0.57,
+        "neutral": 0.08,
+        "target": {
+          "stem": "chin/chin-bones",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.66
+        }
+      },
+      "jawAngle": {
+        "label": "下颌角高度",
+        "reach": 0.48,
+        "neutral": 0,
+        "target": {
+          "stem": "chin/chin-jaw-drop",
+          "negative": "incr",
+          "positive": "decr",
+          "gain": 0.55
+        }
+      },
+      "jawDepth": {
+        "label": "下颌前突",
+        "reach": 0.43,
+        "neutral": 0,
+        "target": {
+          "stem": "chin/chin-prognathism",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.58
+        }
+      },
+      "chin": {
+        "label": "下巴长度",
+        "reach": 0.39,
+        "neutral": 0,
+        "target": {
+          "stem": "chin/chin-height",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.7
+        }
+      },
+      "chinWidth": {
+        "label": "下巴宽度",
+        "reach": 0.47,
+        "neutral": 0,
+        "target": {
+          "stem": "chin/chin-width",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.7
+        }
+      },
+      "chinDepth": {
+        "label": "下巴前突",
+        "reach": 0.47,
+        "neutral": 0.05,
+        "target": {
+          "stem": "chin/chin-prominent",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.69
+        }
+      }
+    },
+    "眉眼": {
+      "eyes": {
+        "label": "眼距",
+        "reach": 0.41,
+        "neutral": 0,
+        "target": {
+          "stem": "eyes/$-eye-trans",
+          "negative": "in",
+          "positive": "out",
+          "gain": 0.62
+        }
+      },
+      "eyeSize": {
+        "label": "眼睛大小",
+        "reach": 0.4,
+        "neutral": 0,
+        "target": {
+          "stem": "eyes/$-eye-scale",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.57
+        }
+      },
+      "eyeHeight": {
+        "label": "眼位高低",
+        "reach": 0.36,
+        "neutral": 0,
+        "target": {
+          "stem": "eyes/$-eye-trans",
+          "negative": "down",
+          "positive": "up",
+          "gain": 0.54
+        }
+      },
+      "eyeOpening": {
+        "label": "上下睑开合",
+        "reach": 0.36,
+        "neutral": 0.06,
+        "target": {
+          "stem": "eyes/$-eye-height2",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.73
+        }
+      },
+      "irisSize": {
+        "label": "虹膜大小",
+        "reach": 0.5,
+        "neutral": 0,
+        "material": true
+      },
+      "eyeTilt": {
+        "label": "眼尾倾角",
+        "reach": 0.36,
+        "neutral": 0,
+        "target": {
+          "stem": "eyes/$-eye-corner2",
+          "negative": "down",
+          "positive": "up",
+          "gain": 0.67
+        }
+      },
+      "socket": {
+        "label": "眼窝深度",
+        "reach": 0.46,
+        "neutral": 0,
+        "target": {
+          "stem": "eyes/$-eye-push1",
+          "negative": "out",
+          "positive": "in",
+          "gain": 0.65
+        }
+      },
+      "brow": {
+        "label": "眉骨高度",
+        "reach": 0.42,
+        "neutral": 0,
+        "target": {
+          "stem": "eyebrows/eyebrows-trans",
+          "negative": "down",
+          "positive": "up",
+          "gain": 0.58
+        }
+      },
+      "browArch": {
+        "label": "眉峰弧度",
+        "reach": 0.4,
+        "neutral": 0,
+        "target": {
+          "stem": "eyebrows/eyebrows-angle",
+          "negative": "down",
+          "positive": "up",
+          "gain": 0.62
+        }
+      },
+      "browDepth": {
+        "label": "眉弓突出度",
+        "reach": 0.45,
+        "neutral": 0,
+        "target": {
+          "stem": "eyebrows/eyebrows-trans",
+          "negative": "backward",
+          "positive": "forward",
+          "gain": 0.59
+        }
+      },
+      "browWeight": {
+        "label": "眉毛浓淡",
+        "reach": 0.58,
+        "neutral": 0,
+        "material": true
+      },
+      "lidFold": {
+        "label": "眼睑褶皱",
+        "reach": 0.45,
+        "neutral": 0,
+        "target": {
+          "stem": "eyes/$-eye-eyefold",
+          "negative": "concave",
+          "positive": "convex",
+          "gain": 0.65
+        }
+      }
+    },
+    "鼻部": {
+      "nose": {
+        "label": "鼻梁高度",
+        "reach": 0.48,
+        "neutral": 0,
+        "target": {
+          "stem": "nose/nose-curve",
+          "negative": "concave",
+          "positive": "convex",
+          "gain": 0.65
+        }
+      },
+      "bridgeWidth": {
+        "label": "鼻梁宽度",
+        "reach": 0.43,
+        "neutral": 0,
+        "target": {
+          "stem": "nose/nose-width2",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.72
+        }
+      },
+      "noseWidth": {
+        "label": "鼻翼宽度",
+        "reach": 0.42,
+        "neutral": 0,
+        "target": {
+          "stem": "nose/nose-nostrils-width",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.7
+        }
+      },
+      "noseLength": {
+        "label": "鼻子长度",
+        "reach": 0.4,
+        "neutral": 0,
+        "target": {
+          "stem": "nose/nose-scale-vert",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.74
+        }
+      },
+      "tipRotation": {
+        "label": "鼻尖上翘",
+        "reach": 0.37,
+        "neutral": 0,
+        "target": {
+          "stem": "nose/nose-point",
+          "negative": "down",
+          "positive": "up",
+          "gain": 0.72
+        }
+      },
+      "tipDepth": {
+        "label": "鼻尖前突",
+        "reach": 0.47,
+        "neutral": 0,
+        "target": {
+          "stem": "nose/nose-scale-depth",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.58
+        }
+      }
+    },
+    "口唇": {
+      "mouth": {
+        "label": "嘴唇宽度",
+        "reach": 0.45,
+        "neutral": 0.09,
+        "target": {
+          "stem": "mouth/mouth-scale-horiz",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.78
+        }
+      },
+      "lip": {
+        "label": "唇形厚度",
+        "reach": 0.36,
+        "neutral": 0,
+        "target": {
+          "stem": "mouth/mouth-scale-vert",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.62
+        }
+      },
+      "mouthHeight": {
+        "label": "嘴部高低",
+        "reach": 0.34,
+        "neutral": 0,
+        "target": {
+          "stem": "mouth/mouth-trans",
+          "negative": "down",
+          "positive": "up",
+          "gain": 0.55
+        }
+      },
+      "cupid": {
+        "label": "上唇唇峰",
+        "reach": 0.24,
+        "neutral": -0.13,
+        "target": {
+          "stem": "mouth/mouth-cupidsbow",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.76
+        }
+      },
+      "corner": {
+        "label": "嘴角高低",
+        "reach": 0.14,
+        "neutral": -0.12,
+        "target": {
+          "stem": "mouth/mouth-angles",
+          "negative": "down",
+          "positive": "up",
+          "gain": 0.7
+        }
+      },
+      "mouthDepth": {
+        "label": "唇部前突",
+        "reach": 0.36,
+        "neutral": 0,
+        "target": {
+          "stem": "mouth/mouth-trans",
+          "negative": "backward",
+          "positive": "forward",
+          "gain": 0.6
+        }
+      },
+      "upperLip": {
+        "label": "上唇厚度",
+        "reach": 0.35,
+        "neutral": 0,
+        "target": {
+          "stem": "mouth/mouth-upperlip-height",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.78
+        }
+      },
+      "lowerLip": {
+        "label": "下唇厚度",
+        "reach": 0.36,
+        "neutral": 0,
+        "target": {
+          "stem": "mouth/mouth-lowerlip-height",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.78
+        }
+      },
+      "philtrum": {
+        "label": "人中起伏",
+        "reach": 0.41,
+        "neutral": 0,
+        "target": {
+          "stem": "mouth/mouth-philtrum-volume",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.7
+        }
+      }
+    },
+    "耳部": {
+      "earFlare": {
+        "label": "耳朵外展",
+        "reach": 0.5,
+        "neutral": 0,
+        "target": {
+          "stem": "ears/$-ear-wing",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.72
+        }
+      },
+      "earLength": {
+        "label": "耳垂长度",
+        "reach": 0.5,
+        "neutral": 0,
+        "target": {
+          "stem": "ears/$-ear-lobe",
+          "negative": "decr",
+          "positive": "incr",
+          "gain": 0.72
+        }
+      }
+    },
+    "发际": {
+      "hairline": {
+        "label": "发际线高低",
+        "reach": 0.62,
+        "neutral": 0,
+        "material": true
+      },
+      "hairPeak": {
+        "label": "额心发尖",
+        "reach": 0.6,
+        "neutral": 0,
+        "material": true
+      }
+    }
+  },
+  "shapeChoices": {
+    "eyeShape": [
+      {
+        "name": "自然眼",
+        "weights": {}
+      },
+      {
+        "name": "杏眼",
+        "weights": {
+          "eyeOpening": 0.25,
+          "eyeSize": 0.08
+        }
+      },
+      {
+        "name": "细长眼",
+        "weights": {
+          "eyeOpening": -0.24,
+          "eyeTilt": 0.18
+        }
+      },
+      {
+        "name": "浅褶内双",
+        "weights": {
+          "lidFold": 0.35,
+          "eyeOpening": 0.08,
+          "eyeTilt": 0.06
+        }
+      }
+    ],
+    "noseShape": [
+      {
+        "name": "自然鼻",
+        "weights": {}
+      },
+      {
+        "name": "直鼻",
+        "weights": {
+          "nose": 0.36,
+          "bridgeWidth": -0.1
+        }
+      },
+      {
+        "name": "圆鼻",
+        "weights": {
+          "noseWidth": 0.32,
+          "tipDepth": 0.16
+        }
+      },
+      {
+        "name": "窄梁微翘",
+        "weights": {
+          "bridgeWidth": -0.22,
+          "tipRotation": 0.22,
+          "tipDepth": 0.12
+        }
+      }
+    ],
+    "mouthShape": [
+      {
+        "name": "自然唇",
+        "weights": {}
+      },
+      {
+        "name": "弓形唇",
+        "weights": {
+          "cupid": 0.35
+        }
+      },
+      {
+        "name": "丰唇",
+        "weights": {
+          "lip": 0.32,
+          "lowerLip": 0.18
+        }
+      },
+      {
+        "name": "柔峰唇",
+        "weights": {
+          "cupid": -0.16,
+          "lowerLip": 0.15,
+          "philtrum": 0.1
+        }
+      }
+    ]
+  }
+}

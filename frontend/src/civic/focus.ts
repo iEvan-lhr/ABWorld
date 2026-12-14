@@ -308,7 +308,11 @@ export function focusMode(
       return false;
     },
     update(now: number) {
-      if (enabled && !blocked() && now - last > 140) {
+      if (blocked()) {
+        helper.visible = false;
+        return;
+      }
+      if (enabled && now - last > 140) {
         last = now;
         scan();
       }

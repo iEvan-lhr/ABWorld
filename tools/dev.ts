@@ -19,6 +19,7 @@ if (compiled.status !== 0) process.exit(compiled.status ?? 1);
 const env = {
   ...process.env,
   ABWORLD_ROOT: root,
+  ABWORLD_DEV_HOUSING: process.env.ABWORLD_DEV_HOUSING ?? "1",
   ABWORLD_FRONT_SECRET: randomBytes(24).toString("hex"),
   ABWORLD_PARENT_STDIN: "1",
   ABWORLD_API_ADDR: process.env.ABWORLD_API_ADDR || "127.0.0.1:0",

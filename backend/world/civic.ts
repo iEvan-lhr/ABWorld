@@ -1,7 +1,7 @@
+import { occupiedHome, streetReader } from "./street.ts";
 import { selectedProvider } from "./custom-provider.ts";
 import { housingMarket } from "./housing.ts";
 import { gateEditing } from "./gate-editing.ts";
-import { gateStyle } from "../../frontend/src/civic/gate-style.ts";
 import { objectAccess } from "./object-access.ts";
 import { creationStore } from "./creations.ts";
 import { Worker } from "node:worker_threads";
@@ -15,9 +15,7 @@ import {
   income,
   dayNumber,
   tasks,
-  design,
   type Task,
-  type Home,
   type CivicState,
 } from "../../frontend/src/civic/rules.ts";
 import { runDesigner, taskBudget } from "./local-designer.ts";
@@ -25,6 +23,7 @@ export function civicService(
   dir: string,
   root: string,
   designer = runDesigner,
+  previewHousing = false,
 ) {
   const db = new DatabaseSync(path.join(dir, "accounts.sqlite"));
   const plots = JSON.parse(
@@ -41,10 +40,11 @@ export function civicService(
       );
   if (!columns.some((c) => c.name === "gate_style"))
     db.exec("ALTER TABLE citizens ADD COLUMN gate_style TEXT");
-  const housing = housingMarket(db, plots);
+  const housing = housingMarket(db, plots, previewHousing);
   const editGate = gateEditing(db);
   const access = objectAccess(db, root);
-  const creations = creationStore(db, access.requireEdit, plots);
+  const streets = streetReader(db, plots, previewHousing);
+  const creations = creationStore(db, access.requireEdit, plots, root, streets);
   function tx<T>(fn: () => T) {
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -82,27 +82,28 @@ export function civicService(
     );
     log(uid, today, days === 1 ? "公民日薪" : `${days} 天公民日薪`, coins, 0);
   }
-  function enroll(uid: number, founder = false) {
-    if (!db.prepare("SELECT no FROM citizens WHERE uid=?").get(uid)) {
-      const first =
-        founder ||
-        !!db
-          .prepare("SELECT id FROM users WHERE id=? AND name='Evan'")
-          .get(uid);
-      if (!first || db.prepare("SELECT no FROM citizens WHERE no=1").get())
+  function seatFounder(uid: number) {
+    db.prepare(
+      `INSERT INTO citizens(no,uid,paid) SELECT 1,id,? FROM users WHERE id=? AND name='Evan'
+                ON CONFLICT DO NOTHING`,
+    ).run(dayNumber() - 1, uid);
+  }
+  function enroll(uid: number) {
+    if (!db.prepare("SELECT 1 FROM citizens WHERE uid=?").get(uid)) {
+      seatFounder(uid);
+      if (!db.prepare("SELECT 1 FROM citizens WHERE uid=?").get(uid))
         throw Error("请先选择一套已修缮的空宅办理入住");
-      const n = 1;
-      if (n > plots.length) throw Error("住宅已分配完毕");
-      db.prepare("INSERT INTO citizens(no,uid,paid) VALUES(?,?,?)").run(
-        n,
-        uid,
-        dayNumber() - 1,
-      );
     }
     issue(uid);
   }
-  const founder = db.prepare("SELECT id FROM users WHERE name='Evan'").get();
-  if (founder) tx(() => enroll(Number(founder.id), true));
+  tx(() => {
+    const founder = db.prepare("SELECT id FROM users WHERE name='Evan'").get();
+    if (founder) {
+      seatFounder(Number(founder.id));
+      issue(Number(founder.id));
+    }
+    housing.stockPreviewHomes();
+  });
   const routing = new Set<number>();
   function sweep() {
     tx(() => {
@@ -114,17 +115,6 @@ export function civicService(
   }
   const timer = setInterval(sweep, 60000);
   timer.unref();
-  const house = (r: Record<string, unknown>): Home => ({
-    id: Number(r.no) - 1,
-    gateStyle: r.gate_style
-      ? gateStyle(JSON.parse(String(r.gate_style)))
-      : undefined,
-    gate: !!r.gate,
-    hall: !!r.hall,
-    roof: r.roof ? design(JSON.parse(String(r.roof))) : null,
-    yard: r.yard ? design(JSON.parse(String(r.yard))) : null,
-    resident: Number(r.resident),
-  });
   function state(uid: number): CivicState {
     const r = db.prepare("SELECT * FROM citizens WHERE uid=?").get(uid)!;
     return {
@@ -139,7 +129,7 @@ export function civicService(
           .get(uid, dayNumber())!.n,
       ),
       pending: !!db.prepare("SELECT uid FROM civic_jobs WHERE uid=?").get(uid),
-      home: house(r),
+      home: occupiedHome(r),
       ledger: db
         .prepare(
           "SELECT day,event,amount,tokens FROM civic_log WHERE uid=? ORDER BY id DESC LIMIT 20",
@@ -242,11 +232,16 @@ export function civicService(
           .end(JSON.stringify(v));
       try {
         if (route === "housing" && req.method === "GET") {
-          const first = db
-            .prepare("SELECT id FROM users WHERE name='Evan' AND id=?")
-            .get(uid);
-          if (first) tx(() => enroll(uid, true));
-          send(200, housing.listings(uid));
+          const view = tx(() => {
+            seatFounder(uid);
+            let result = housing.listings(uid);
+            if (!result.member && !result.homes.length && previewHousing) {
+              housing.stockPreviewHomes();
+              result = housing.listings(uid);
+            }
+            return result;
+          });
+          send(200, view);
           return;
         }
         if (
@@ -303,13 +298,33 @@ export function civicService(
             Math.abs(start.y) > 260
           )
             throw Error("起点无效");
+          const street = streets(uid),
+            target = url.searchParams.get("plot");
+          const dest = target === null ? state(uid).home.id : Number(target);
+          if (
+            target !== null &&
+            (!/^\d+$/.test(target) ||
+              !Number.isSafeInteger(dest) ||
+              !street.some((h) => h.id === dest && h.street !== "occupied"))
+          )
+            throw Error("该空宅已下架或已入住，请重新选房");
           if (routing.has(uid) || routing.size >= 4)
             throw Error("正在计算路线，请稍后重试");
           routing.add(uid);
           try {
             const worker = new Worker(
               new URL("./home-route.ts", import.meta.url),
-              { workerData: { root, start, home: plots[state(uid).home.id] } },
+              {
+                workerData: {
+                  root,
+                  start,
+                  home: plots[dest],
+                  streets: street.map((home) => ({
+                    home,
+                    plot: plots[home.id],
+                  })),
+                },
+              },
             );
             try {
               const result = await new Promise<{
@@ -343,15 +358,7 @@ export function civicService(
           return;
         }
         if (route === "homes" && req.method === "GET") {
-          send(
-            200,
-            db
-              .prepare(
-                "SELECT no,roof,yard,resident,gate,hall,gate_style FROM citizens",
-              )
-              .all()
-              .map(house),
-          );
+          send(200, streets(uid));
           return;
         }
         if (

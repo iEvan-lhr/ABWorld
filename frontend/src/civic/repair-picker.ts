@@ -13,11 +13,13 @@ export function repairPicker(
   player: { x: number; z: number },
   load: () => Promise<Candidate[]>,
   start: (route: string) => Promise<void>,
+  visit: (id: number) => void,
 ) {
   const dialog = document.getElementById("repairPicker") as HTMLDialogElement,
     filter = document.getElementById("repairFilter") as HTMLSelectElement,
     select = document.getElementById("repairHouse") as HTMLSelectElement,
     confirm = document.getElementById("repairConfirm") as HTMLButtonElement,
+    inspect = document.getElementById("repairVisit") as HTMLButtonElement,
     detail = document.getElementById("repairDetails")!,
     canvas = document.getElementById("repairMap") as HTMLCanvasElement,
     g = canvas.getContext("2d")!,
@@ -28,7 +30,7 @@ export function repairPicker(
     seq = 0;
   const area = (p: Candidate) => p.district + " · " + p.quarter,
     dist = (p: Candidate) =>
-      Math.round(Math.hypot(p.x - player.x, p.z - player.z));
+      Math.round(Math.hypot(p.x - player.x, p.z + 14 - player.z));
   const pixels = new Map<number, [number, number]>();
   function draw() {
     if (!dialog.open) return;
@@ -78,7 +80,7 @@ export function repairPicker(
   function choose(id?: number) {
     selected = filtered.find((p) => p.id === id);
     select.value = selected ? String(selected.id) : "";
-    confirm.disabled = !selected;
+    inspect.disabled = confirm.disabled = !selected;
     if (selected) {
       const task = tasks[selected.stage];
       detail.textContent = `${selected.id + 1} 号院　${area(selected)}　距你 ${dist(selected)} 米。${task.name}验收后获得 ${task.pay} 工、${task.merit} 贡献，按 AI 实际用量消耗精力。`;
@@ -123,6 +125,12 @@ export function repairPicker(
   new ResizeObserver(draw).observe(canvas);
   image.onload = draw;
   document.getElementById("repairClose")!.onclick = () => dialog.close();
+  inspect.onclick = () => {
+    if (selected) {
+      dialog.close();
+      visit(selected.id);
+    }
+  };
   confirm.onclick = () => {
     if (!selected || confirm.disabled) return;
     confirm.disabled = true;

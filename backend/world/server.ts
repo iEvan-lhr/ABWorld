@@ -13,7 +13,12 @@ const root = process.cwd(),
   secret = process.env.ABWORLD_WORKER_SECRET;
 if (!secret) throw Error("请通过 Echo 服务启动世界计算进程");
 const world = workshopApi(root, dir),
-  civic = civicService(dir, root);
+  civic = civicService(
+    dir,
+    root,
+    undefined,
+    process.env.ABWORLD_DEV_HOUSING === "1",
+  );
 const server = createServer(async (req, res) => {
   try {
     if (req.headers["x-world-internal"] !== secret) {

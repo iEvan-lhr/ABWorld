@@ -1,9 +1,6 @@
-import {
-  readGeneratedFace,
-  looks,
-  faceTraits,
-  type FaceStyle,
-} from "../player/face-schema.ts";
+import { fabricDyes } from "../player/wardrobe.ts";
+import { naturalSuggestion } from "../player/face-generation.ts";
+import { looks, faceTraits, type FaceStyle } from "../player/face-schema.ts";
 import { modelBase, localModelHost } from "../model-base.ts";
 import { goBaseURL } from "../go-provider.ts";
 import { instructions, parseBlueprint } from "./blueprint.ts";
@@ -169,9 +166,9 @@ export async function suggestAppearance(
 ) {
   const palette = {
     skin: ["浅米", "暖米", "麦色", "古铜", "深棕"],
-    robe: ["青灰", "靛蓝", "绛红", "赭黄", "紫灰", "墨灰"],
+    robe: fabricDyes.map((d) => d.name),
   };
-  const schema = `Return only one JSON object containing character appearance parameters. Implement the user's description while preserving unspecified current settings. Each numeric slider ranges from -1 to 1: ${JSON.stringify(faceTraits)}. For choices use the zero-based index within each array: ${JSON.stringify({ ...looks, ...palette })}. Do not output code or mesh data.`;
+  const schema = `Return only one JSON object containing character appearance parameters. Include a scope field: "portrait" for an overall look or broad request such as 帅一点, or "detail" when the user names a local feature to edit. Include only the appearance parameters that need changing. Use a relaxed human expression. For broad aesthetic descriptions such as 帅一点 choose two or three modest changes, usually 0.08–0.25 from current. Larger values mark distinctive features and should be rare. Coordinate chin, cheek and jaw proportions. Do not stack corner lift, Cupid’s bow and lip fullness to express attractiveness. Preserve all unmentioned features, coloring, gender and clothes. Each numeric slider ranges from -1 to 1: ${JSON.stringify(faceTraits)}. For choices use the zero-based index within each array: ${JSON.stringify({ ...looks, ...palette })}. Do not output code or mesh data.`;
   const result = await request(c, "chat/completions", signal, {
     model: c.model,
     stream: false,
@@ -184,7 +181,7 @@ export async function suggestAppearance(
   if (typeof raw !== "string" || raw.length > 16000)
     throw Error("模型返回的角色方案无效");
   try {
-    return readGeneratedFace(
+    return naturalSuggestion(
       JSON.parse(
         raw
           .trim()

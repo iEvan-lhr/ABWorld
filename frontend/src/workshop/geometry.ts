@@ -1,3 +1,4 @@
+import { primitivePieces } from "./pieces.ts";
 import * as T from "three";
 import { colors, layout, type Placement, type Vec } from "./blueprint.ts";
 import { covers } from "../physics/collision.ts";
@@ -20,6 +21,7 @@ const jar = new T.LatheGeometry(
   ].map(([x, y]) => new T.Vector2(x, y)),
   24,
 );
+export const primitiveGeometry = { box, jar };
 export function buildObject(p: Placement) {
   const group = new T.Group(),
     solids: number[] = [];
@@ -103,38 +105,18 @@ export function buildObject(p: Placement) {
       );
       continue;
     }
-    if (part.type === "clay_jar") {
-      piece(0, 0, 0, w, h, d, surface, true);
-      continue;
-    }
-    if (part.type === "timber_canopy" || part.type === "bench") {
-      const canopy = part.type === "timber_canopy",
-        leg = Math.min(canopy ? 0.13 : 0.075, w * 0.16, d * 0.16),
-        top = Math.min(canopy ? 0.11 : 0.075, h * 0.2);
-      for (const signX of [-1, 1])
-        for (const signZ of [-1, 1])
-          piece(
-            signX * (w / 2 - leg),
-            0,
-            signZ * (d / 2 - leg),
-            leg,
-            h - top,
-            leg,
-          );
-      if (canopy) {
-        for (const sign of [-1, 1])
-          piece(0, h - top * 2, sign * (d / 2 - leg), w, top, leg);
-        piece(0, h - top, 0, w, top, d, mat(colors.linen));
-      } else piece(0, h - top, 0, w, top, d);
-      continue;
-    }
-    if (part.type === "wood_counter") {
-      const rim = Math.min(0.06, h * 0.15);
-      piece(0, 0, 0, w * 0.95, h - rim, d * 0.92);
-      piece(0, h - rim, 0, w, rim, d);
-      continue;
-    }
-    piece(0, 0, 0, w, h, d);
+    primitivePieces(part, (dx, dy, dz, width, height, depth, linen, round) =>
+      piece(
+        dx,
+        dy,
+        dz,
+        width,
+        height,
+        depth,
+        linen ? mat(colors.linen) : surface,
+        round,
+      ),
+    );
   }
   const data = Float32Array.from(solids);
   return {

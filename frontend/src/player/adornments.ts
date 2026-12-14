@@ -1,80 +1,85 @@
 import * as T from "three";
-import { robes, type FaceStyle } from "./face.ts";
-const ball = new T.SphereGeometry(1, 28, 20),
-  strand = new T.TorusGeometry(1, 0.055, 8, 36);
-const materials = new Map<string, T.MeshLambertMaterial>();
-export function adornments(f: FaceStyle, head: T.Object3D, body: T.Object3D) {
-  const hair = new T.Group(),
-    dress = new T.Group();
-  head.add(hair);
-  body.add(dress);
-  const mat = (c: string) => {
-    if (!materials.has(c))
-      materials.set(c, new T.MeshLambertMaterial({ color: c }));
-    return materials.get(c)!;
-  };
-  function piece(
-    group: T.Group,
-    x: number,
-    y: number,
-    z: number,
-    a: number,
-    b: number,
-    c: number,
-    color: string,
-    loop = false,
-  ) {
-    const m = new T.Mesh(loop ? strand : ball, mat(color));
-    m.scale.set(a, b, c);
-    m.position.set(x, y, z);
-    group.add(m);
-    return m;
-  }
-  function bun(x: number, y: number, z: number, r: number) {
-    piece(hair, x, y, z, r, r * 0.9, r * 0.85, "#352d27");
-    for (let i = 0; i < 4; i++) {
-      const m = piece(
-        hair,
-        x,
-        y + (i - 1.5) * r * 0.24,
-        z,
-        r * (0.92 - Math.abs(i - 1.5) * 0.12),
-        r * 0.8,
-        r * 0.71,
-        "#443930",
-        true,
-      );
-      m.rotation.x = Math.PI * 0.46;
-    }
-    piece(hair, x, y - r * 0.75, z, r * 0.78, 0.56, r * 0.73, "#907653");
-  }
-  if (f.hair === 1) bun(0, 181.3, 1, 4.7);
-  if (f.hair === 2) {
-    bun(-6.1, 175.6, -1.1, 3.9);
-    bun(6.1, 175.6, -1.1, 3.9);
-  }
-  if (f.hair === 3) {
-    piece(hair, 0, 166, -4, 7.5, 11, 4.3, "#392e28");
-    bun(0, 154.5, -5, 5);
-    piece(hair, 0, 149, -6, 3.5, 6, 3, "#40342c");
-  }
-  if (f.outfit) {
-    const belt = piece(
-      dress,
-      0,
-      101,
-      1.5,
-      16.2,
-      f.outfit === 1 ? 2.2 : 3.3,
-      10.9,
-      f.outfit === 1 ? "#a18861" : "#4c3930",
+import { type FaceStyle } from "./face-schema.ts";
+import { groomHair } from "./hair-mesh.ts";
+import { tailorOutfit } from "./clothing-mesh.ts";
+
+const hairMaterial = new T.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.71,
+  side: T.DoubleSide,
+});
+const fabric = new T.MeshLambertMaterial({
+  vertexColors: true,
+  side: T.DoubleSide,
+});
+
+hairMaterial.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    "attribute float detailMask; varying vec3 vGroom;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvGroom=vec3(uv,detailMask);",
     );
-    belt.rotation.z = 0.025;
-    const sash = piece(dress, 5, 93, 10.4, 2, 8.4, 1.3, robes[f.robe]);
-    sash.rotation.z = -0.2;
-  }
-  return () => {
-    hair.removeFromParent();
-    dress.removeFromParent();
+  shader.fragmentShader =
+    "varying vec3 vGroom;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+    float phase = 6.2831853*(vGroom.x*53.0+.78*sin(vGroom.y*4.7)+.38*sin(vGroom.x*37.7+vGroom.y*6.0));
+    float detail = 1.0-smoothstep(.7,3.0,fwidth(phase));
+    diffuseColor.rgb *= 1.0+.17*sin(phase)*detail*vGroom.z;`,
+    );
+};
+hairMaterial.customProgramCacheKey = () => "abworld-groom-weave-v1";
+fabric.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    "attribute float detailMask; varying vec4 vCloth;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvCloth=vec4(position,detailMask);",
+    );
+  shader.fragmentShader =
+    "varying vec4 vCloth;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+    vec2 warp=vec2(vCloth.x+.65*vCloth.z,vCloth.y)*12.5;
+    float grain=sin(warp.x+.16*sin(warp.y))*sin(warp.y)*(1.0-smoothstep(.65,2.9,max(fwidth(warp.x),fwidth(warp.y))));
+    diffuseColor.rgb *= 1.0+.041*grain;
+    vec2 grid=vec2(vCloth.x+.53*vCloth.z,vCloth.y)*.30;
+    vec2 tile=abs(fract(grid)-.5);
+    float dist=abs(tile.x+tile.y-.36);
+    float aa=max(fwidth(grid.x),fwidth(grid.y));
+    float motif=(1.0-smoothstep(.022,.047+aa*.40,dist))*(1.0-smoothstep(.15,.40,aa));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.45,.25),.32*motif*vCloth.w);`,
+    );
+};
+fabric.customProgramCacheKey = () => "abworld-cloth-weave-v1";
+
+// Both fitting room and street attach the very same meshes in bind space.
+export function adornments(f: FaceStyle, actor: T.SkinnedMesh, light = false) {
+  const groom = new T.Mesh(groomHair(f.hair, light), hairMaterial);
+  actor.skeleton.bones[1].add(groom);
+  const garment = new T.SkinnedMesh(tailorOutfit(f, light), fabric);
+  actor.add(garment);
+  garment.bind(actor.skeleton, actor.bindMatrix);
+  garment.boundingSphere = new T.Sphere(new T.Vector3(0, 90, 0), 120);
+  const fit = (face: FaceStyle) => {
+    groom.scale.x =
+      1 +
+      0.19 * face.width +
+      0.055 * face.temple -
+      (face.gender === 1 ? 0.035 : 0);
+    groom.position.z = 0.22 * face.foreheadSlope;
+  };
+  fit(f);
+  return {
+    fit,
+    dispose: () => {
+      groom.removeFromParent();
+      garment.removeFromParent();
+      groom.geometry.dispose();
+      garment.geometry.dispose();
+    },
   };
 }

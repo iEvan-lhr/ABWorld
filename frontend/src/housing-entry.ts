@@ -2,6 +2,8 @@ import plots from "./data/civic-homes.json";
 import atlas from "./data/minimap.json";
 import overview from "./data/city-overview.json";
 import { communityAt } from "./community.ts";
+import { precincts, residentialPlot, listingPin } from "./civic/residential.ts";
+const housingPlots = plots.filter(residentialPlot);
 interface Listing {
   id: number;
   district: string;
@@ -124,6 +126,36 @@ export async function chooseHousing(
       g.drawImage(rootImage, X(-4096), Z(-3776), 8192 * scale, 8448 * scale);
       g.globalAlpha = 1;
     }
+    for (const { wall, name } of precincts) {
+      g.beginPath();
+      wall.forEach((p, i) =>
+        i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z)),
+      );
+      g.closePath();
+      g.fillStyle = "#ddd8ce";
+      g.strokeStyle = "#af9d83";
+      g.lineWidth = 1;
+      g.fill();
+      g.stroke();
+      const mid = wall.reduce(
+        (a, p) => ({ x: a.x + p.x / wall.length, z: a.z + p.z / wall.length }),
+        { x: 0, z: 0 },
+      );
+      const left = Math.max(0, Math.min(...wall.map((p) => X(p.x)))),
+        right = Math.min(w, Math.max(...wall.map((p) => X(p.x))));
+      const top = Math.max(0, Math.min(...wall.map((p) => Z(p.z)))),
+        bottom = Math.min(h, Math.max(...wall.map((p) => Z(p.z))));
+      if (right - left > 105 && bottom - top > 52) {
+        g.textAlign = "center";
+        g.font = "500 12px system-ui";
+        g.fillStyle = "#766855";
+        g.fillText(
+          name + " · 非住宅",
+          Math.max(left + 48, Math.min(right - 48, X(mid.x))),
+          Math.max(top + 20, Math.min(bottom - 12, Z(mid.z))),
+        );
+      }
+    }
     for (const l of [
       ...atlas.water.map((q) => ({ ...q, col: "#aed1d8" })),
       ...atlas.roads.map((q) => ({ ...q, col: "#f2dcad" })),
@@ -164,7 +196,7 @@ export async function chooseHousing(
     by("listingScale").textContent = metres + " 米";
     by("listingScale").style.width = metres * scale + "px";
     if (scale > 0.45)
-      for (const p of plots) {
+      for (const p of housingPlots) {
         const x = X(p.x),
           z = Z(p.z);
         if (x < -40 || z < -40 || x > w + 40 || z > h + 40) continue;
@@ -185,8 +217,9 @@ export async function chooseHousing(
     }
     pins.replaceChildren();
     for (const [key, homes] of groups) {
-      const x = X(homes.reduce((a, b) => a + b.x, 0) / homes.length),
-        z = Z(homes.reduce((a, b) => a + b.z, 0) / homes.length);
+      const anchor = listingPin(homes),
+        x = X(anchor.x),
+        z = Z(anchor.z);
       if (x < 0 || x > w || z < 0 || z > h) continue;
       const b = document.createElement("button");
       b.className = "listingPin";

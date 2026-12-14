@@ -46,7 +46,13 @@ export interface TilePacket {
   extra?: Bytes;
   p: ActorSpec[];
 }
+export interface PackedPortrait {
+  version: number;
+  vertexCount: number;
+  targets: Record<string, Bytes>;
+}
 export interface RigPacket {
+  portrait?: PackedPortrait;
   body: PackedGeometry;
   groups: [number, number, number][];
   cycles: Record<string, number[][]>;
@@ -63,8 +69,13 @@ export interface Tile extends Owner {
   grid: Map<string, number[]>;
 }
 export interface ActorRig {
+  releaseClothing?: () => void;
+  outfit?: number;
   model: { geometry: T.BufferGeometry; cycles: Record<string, number[][]> };
-  mesh: T.SkinnedMesh<T.BufferGeometry, T.MeshLambertMaterial[]>;
+  mesh: T.SkinnedMesh<
+    T.BufferGeometry,
+    (T.MeshLambertMaterial | T.MeshStandardMaterial)[]
+  >;
   bones: T.Bone[];
   root: T.Group;
 }

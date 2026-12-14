@@ -35,6 +35,10 @@ scope.onmessage = ({ data: { id, payload } }) => {
         const geom = "body" in packet ? packet.body : packet;
         for (const a of Object.values(geom.attrs)) a[2] = decode(String(a[2]));
         if (geom.indices) geom.indices[2] = decode(String(geom.indices[2]));
+        if ("portrait" in packet && packet.portrait) {
+          for (const [name, bytes] of Object.entries(packet.portrait.targets))
+            packet.portrait.targets[name] = decode(String(bytes));
+        }
       }
     }
     scope.postMessage({ id, packet }, transfer);

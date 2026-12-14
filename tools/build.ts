@@ -166,7 +166,9 @@ if (dev) {
       res.writeHead(200, {
         "Content-Type": filename.endsWith(".html")
           ? "text/html; charset=utf-8"
-          : "text/javascript; charset=utf-8",
+          : filename.endsWith(".webp")
+            ? "image/webp"
+            : "text/javascript; charset=utf-8",
         "Cache-Control": "no-store",
       });
       createReadStream(filename)

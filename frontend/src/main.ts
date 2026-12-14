@@ -1,12 +1,20 @@
+import { cityLighting } from "./city-lighting.ts";
+import { citySolids, inFootprint } from "./civic/placement-space.ts";
+import { from64, geoFrom } from "./packed-geometry.ts";
+import {
+  decodePortrait,
+  shapeFace,
+  playerRigId,
+} from "./player/portrait-morph.ts";
+import { fitArmPose } from "./player/wardrobe-pose.ts";
+import {
+  loadPortraitAtlases,
+  bindPortraitSurface,
+  portraitMaterial,
+} from "./player/portrait-surface.ts";
 import { adornments } from "./player/adornments.ts";
 import { baseFace } from "./player/face-schema.ts";
-import {
-  myFace,
-  shapeFace,
-  skins,
-  robes,
-  type FaceStyle,
-} from "./player/face.ts";
+import { myFace, type FaceStyle } from "./player/face.ts";
 import { connectPlayers } from "./online.ts";
 import { currentSave } from "./account.ts";
 import { loadCharacter } from "./player/character.ts";
@@ -23,7 +31,6 @@ import { terrainHeight } from "./workshop/site.ts";
 import { element } from "./types.ts";
 import type {
   Bytes,
-  PackedAttribute,
   PackedGeometry,
   Owner,
   Tile,
@@ -57,7 +64,8 @@ const scene = new T.Scene();
 scene.background = new T.Color("#d8dfd7");
 scene.fog = new T.Fog("#d8dfd7", 88, 180);
 const camera = new T.PerspectiveCamera(66, 1, 0.075, 205);
-scene.add(new T.HemisphereLight("#fffae9", "#a2a896", 1.7));
+const streetAmbient = new T.HemisphereLight("#fffae9", "#a2a896", 1.7);
+scene.add(streetAmbient);
 const sun = new T.DirectionalLight("#fff0d7", 2.05);
 sun.position.set(-65, 95, 45);
 scene.add(sun);
@@ -71,9 +79,9 @@ ground.visible = false;
 scene.add(ground);
 // Two continuous colour layers share a camera. Distance selects the blend and the filter width.
 const sight = { detailStart: 115, detailEnd: 185, limit: 12500 };
-const sky = 0xcfd9d6;
+const sky = new T.Color(0xcfd9d6);
 const horizon = new T.Scene();
-horizon.background = new T.Color(sky);
+horizon.background = sky;
 scene.background = null;
 scene.fog = null;
 camera.far = sight.limit; // Contains the model's whole bounding rectangle from any walkable point.
@@ -179,6 +187,7 @@ function postTarget(
   return target;
 }
 const daylightUniforms = {
+  airTint: { value: new T.Color(0xcbd3d4) },
   actorColour: { value: actorTarget.texture },
   actorDepth: { value: actorTarget.depthTexture },
   fineColour: { value: detailTarget.texture },
@@ -251,6 +260,7 @@ const atmospherePass = postMaterial(
   depthGLSL +
     `
   varying vec2 screenUV;uniform sampler2D fineColour,farColour,actorColour;
+  uniform vec3 airTint;
   vec3 throughAir(vec3 rgb,vec3 world,float distanceM){
     // Closed-form mean of an exponential vertical density along the sight line.
     float eyeH=clamp(cameraWorld[3].y,0.,500.);
@@ -260,7 +270,7 @@ const atmospherePass = postMaterial(
     float scatter=min(.53,1.-exp(-tau));
     float lum=dot(rgb,vec3(.2126,.7152,.0722));
     vec3 grade=mix(rgb,vec3(lum),scatter*.33);
-    return mix(grade,vec3(.59,.65,.66),scatter);
+    return mix(grade,airTint,scatter);
   }
   void main(){
     vec3 ray=viewRay(screenUV);
@@ -347,6 +357,7 @@ function sizeVisibility() {
 let focusFront = 0,
   lastFocusTime = 0;
 function drawVisibility(now: number) {
+  lightCity(now);
   fadeTiles(now);
   renderer.autoClear = false;
   renderer.setRenderTarget(horizonTarget);
@@ -470,13 +481,6 @@ interface Job {
 const scripts = new Map<string, Job>(),
   queue: Job[] = [];
 let busy = 0;
-function from64(s: Bytes): Uint8Array<ArrayBuffer> {
-  if (s instanceof Uint8Array) return s;
-  const txt = atob(s),
-    buf = new Uint8Array(txt.length);
-  for (let i = 0; i < buf.length; i++) buf[i] = txt.charCodeAt(i);
-  return buf;
-}
 declare global {
   interface Window {
     LuoyangChunk: (key: string, data: string) => void;
@@ -599,29 +603,6 @@ function pump() {
     };
     document.head.append(el);
   }
-}
-const constructors = { Float32Array, Uint8Array, Uint16Array, Uint32Array };
-const names: Record<string, string> = {
-  POSITION: "position",
-  NORMAL: "normal",
-  TEXCOORD_0: "uv",
-  COLOR_0: "color",
-  JOINTS_0: "skinIndex",
-  WEIGHTS_0: "skinWeight",
-};
-function attr([type, n, data, normalized]: PackedAttribute) {
-  return new T.BufferAttribute(
-    new constructors[type](from64(data).buffer),
-    n,
-    !!normalized,
-  );
-}
-function geoFrom(data: PackedGeometry) {
-  const g = new T.BufferGeometry();
-  for (const [k, v] of Object.entries(data.attrs))
-    if (names[k]) g.setAttribute(names[k], attr(v));
-  if (data.indices) g.setIndex(attr(data.indices));
-  return g;
 }
 const assets = new Map<
   string,
@@ -1033,14 +1014,28 @@ async function createRig(
   appearance?: FaceStyle,
 ) {
   const folder = lightweight ? "people-low" : "people";
+  const id = appearance ? playerRigId : profile;
   const model = await borrow(
-    folder + "/" + profile,
+    folder + "/" + id,
     owner,
     async () => {
-      const source = await readPacket(folder, profile);
+      const [source, atlases] = await Promise.all([
+        readPacket(folder, id),
+        appearance
+          ? loadPortraitAtlases(
+              location.protocol === "file:"
+                ? async (name) =>
+                    (await readPacket("images", `portrait-${name}`)).uri
+                : undefined,
+            )
+          : undefined,
+      ]);
       const geometry = geoFrom(source.body);
       for (const group of source.groups) geometry.addGroup(...group);
-      return { geometry, cycles: source.cycles };
+      const bank = appearance
+        ? decodePortrait(source.portrait, geometry)
+        : undefined;
+      return { geometry, cycles: source.cycles, bank, atlases };
     },
     (r) => r.geometry.dispose(),
   );
@@ -1052,13 +1047,16 @@ async function createRig(
     "#39332f",
     trim || "#ae977a",
   ];
-  const mats = colours.map(
-    (color) =>
-      new T.MeshLambertMaterial({
-        color,
-        vertexColors: true,
-        side: T.DoubleSide,
-      }),
+  const portrait = appearance ? portraitMaterial() : undefined;
+  if (portrait && model.atlases) portrait.setAtlases(model.atlases);
+  const mats = colours.map((color, index) =>
+    index === 0 && portrait
+      ? portrait.material
+      : new T.MeshLambertMaterial({
+          color,
+          vertexColors: true,
+          side: T.DoubleSide,
+        }),
   );
   let geometry = model.geometry;
   if (appearance) {
@@ -1067,9 +1065,13 @@ async function createRig(
       geometry,
       model.geometry.getAttribute("position") as T.BufferAttribute,
       { ...baseFace, ...appearance },
+      model.bank!,
     );
-    mats[0].color.set(skins[appearance.skin]);
-    mats[1].color.set(robes[appearance.robe]);
+    bindPortraitSurface(
+      geometry,
+      model.geometry.getAttribute("position") as T.BufferAttribute,
+    );
+    portrait!.update({ ...baseFace, ...appearance });
   }
   const mesh = new T.SkinnedMesh(geometry, mats);
   mesh.userData.ownsGeometry = !!appearance;
@@ -1080,8 +1082,6 @@ async function createRig(
     mesh.add(b);
     return b;
   });
-  if (appearance)
-    adornments({ ...baseFace, ...appearance }, bones[1], bones[0]);
   mesh.bind(
     new T.Skeleton(
       bones,
@@ -1089,10 +1089,20 @@ async function createRig(
     ),
     new T.Matrix4(),
   );
+  const releaseClothing = appearance
+    ? adornments({ ...baseFace, ...appearance }, mesh, lightweight).dispose
+    : undefined;
   mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 90, 0), 125);
   const root = new T.Group();
   root.add(mesh);
-  return { model, mesh, bones, root };
+  return {
+    model,
+    mesh,
+    bones,
+    root,
+    releaseClothing,
+    outfit: appearance?.outfit,
+  };
 }
 const qa = new T.Quaternion(),
   qb = new T.Quaternion();
@@ -1115,9 +1125,12 @@ function animateRig(rig: ActorRig, action: string, phase: number) {
     qb.fromArray(b, k + 3);
     o.quaternion.slerpQuaternions(qa, qb, t);
   }
+  if (rig.outfit !== undefined)
+    fitArmPose(rig.bones, rig.outfit, action === "idle" ? 1 : 0.72);
 }
 function discardRig(rig: ActorRig) {
   rig.root.removeFromParent();
+  rig.releaseClothing?.();
   rig.mesh.skeleton.dispose();
   if (rig.mesh.userData.ownsGeometry) rig.mesh.geometry.dispose();
   for (const m of rig.mesh.material) m.dispose();
@@ -1169,10 +1182,24 @@ function crowdPose(spec: ActorSpec, time: number, state: MotionState) {
   state.phase = phase;
 }
 const actorScene = new T.Scene();
-actorScene.add(new T.HemisphereLight("#fffae9", "#a2a896", 1.7));
+const actorAmbient = new T.HemisphereLight("#fffae9", "#a2a896", 1.7);
+actorScene.add(actorAmbient);
 const actorSun = new T.DirectionalLight("#fff0d7", 2.05);
 actorSun.position.set(-65, 95, 45);
 actorScene.add(actorSun);
+const crowdLight = {
+  dir: new T.Vector3(),
+  fill: new T.Color(),
+  key: new T.Color(),
+};
+const lightCity = cityLighting(
+  sky,
+  daylightUniforms.airTint.value,
+  farMaterial,
+  [streetAmbient, actorAmbient],
+  [sun, actorSun],
+  crowdLight,
+);
 function coarseMaterial(poseTexture: T.DataTexture) {
   return new T.ShaderMaterial({
     glslVersion: T.GLSL3,
@@ -1180,7 +1207,12 @@ function coarseMaterial(poseTexture: T.DataTexture) {
     depthTest: true,
     depthWrite: true,
     side: T.DoubleSide,
-    uniforms: { poses: { value: poseTexture } },
+    uniforms: {
+      poses: { value: poseTexture },
+      lightDir: { value: crowdLight.dir },
+      fillTint: { value: crowdLight.fill },
+      directTint: { value: crowdLight.key },
+    },
     vertexShader: `
       uniform highp sampler2D poses;
       in float garment;in vec4 motion;in vec3 complexion;in vec3 dye;in vec3 trim;
@@ -1198,11 +1230,11 @@ function coarseMaterial(poseTexture: T.DataTexture) {
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
     fragmentShader: `
-      in vec3 world;in vec3 tone;out vec4 finalColour;
+      in vec3 world;in vec3 tone;out vec4 finalColour;uniform vec3 lightDir,fillTint,directTint;
       void main(){
         vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-        float sun=max(dot(n,normalize(vec3(-65.,95.,45.))),0.);
-        vec3 light=mix(vec3(.36,.34,.29),vec3(.79,.80,.72),clamp(n.y*.5+.5,0.,1.))+sun*vec3(.55,.50,.39);
+        float sun=max(dot(n,lightDir),0.);
+        vec3 light=mix(vec3(.36,.34,.29),vec3(.79,.80,.72),clamp(n.y*.5+.5,0.,1.))*fillTint+sun*vec3(.55,.50,.39)*directTint;
         finalColour=vec4(tone*light,1.);
       }`,
   });
@@ -1449,7 +1481,7 @@ async function requirePlayer() {
   }
 }
 function setMode(first: boolean) {
-  if (!first) releaseLook();
+  if (!first && !creations.arrangement.active()) releaseLook();
   player.first = first;
   syncPointerCursor();
   element("#first").setAttribute("aria-pressed", String(first));
@@ -1490,13 +1522,51 @@ function setCamera() {
     camera.position.set(player.x, height, player.z);
     camera.lookAt(player.x + sx * cp, height + sp, player.z + sz * cp);
   } else {
-    const pivot = new T.Vector3(player.x, player.y + 1.23, player.z),
-      back = new T.Vector3(-sx * cp, 0.24 - sp, -sz * cp).normalize();
+    const carrying = !!creations.arrangement.active();
+    const pivot = new T.Vector3(
+        player.x,
+        player.y + (carrying ? 1.49 : 1.23),
+        player.z,
+      ),
+      back = new T.Vector3(
+        -sx * cp,
+        (carrying ? 0 : 0.24) - sp,
+        -sz * cp,
+      ).normalize();
+    if (carrying) {
+      // Offset the aiming line past the avatar, shortening the shoulder offset next to a wall.
+      for (let d = 0.12; d <= 0.73; d += 0.12) {
+        const x = player.x - sz * d,
+          z = player.z + sx * d,
+          cell = pointBoxes(x, z);
+        if (
+          !cell ||
+          civic.blocks(x, z, pivot.y) ||
+          cell[1].some((i) => {
+            const a = cell[0];
+            return (
+              (a[i] === 0 || a[i] === 4) &&
+              pivot.y > a[i + 7] - 0.12 &&
+              pivot.y < a[i + 8] + 0.12 &&
+              covers(a, i, x, z, 0.12)
+            );
+          })
+        )
+          break;
+        pivot.x = x;
+        pivot.z = z;
+      }
+    }
     let d = 0.16;
     for (let t = 0.24; t <= 4; t += 0.17) {
       const test = pivot.clone().addScaledVector(back, t),
         col = pointBoxes(test.x, test.z);
-      if (!col || test.y < terrainHeight(test.x, test.z) + 0.14) break;
+      if (
+        !col ||
+        test.y < terrainHeight(test.x, test.z) + 0.14 ||
+        (carrying && civic.blocks(test.x, test.z, test.y))
+      )
+        break;
       const [a, ids] = col;
       if (
         ids.some(
@@ -1565,6 +1635,7 @@ function draw(now: number) {
   civic.update(now);
   updateMap(now);
   setCamera();
+  creations.arrangement.update(now);
   focus.update(now);
   updatePeople(now, dt);
   updateOnline(now, dt);
@@ -1600,6 +1671,22 @@ window.addEventListener("keydown", (e) => {
     (e.target === speedControl && e.code.startsWith("Arrow"))
   )
     return;
+  if (creations.tray.visible()) {
+    if (creations.tray.command(e)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    return;
+  }
+  if (creations.arrangement.active()) {
+    if (!e.repeat && e.code === "KeyP") creations.openTray();
+    else if (!e.repeat && e.code === "KeyV") setMode(!player.first);
+    else if (!e.repeat) creations.arrangement.command(e.code);
+    if (allowed.has(e.code)) keys.add(e.code);
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
   if (
     creations.open() ||
     civic.open() ||
@@ -1631,6 +1718,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (character.open() || document.querySelector("dialog[open]")) return;
+  if (e.code === "KeyP" && location.protocol !== "file:") {
+    if (!e.repeat) creations.openTray();
+    e.preventDefault();
+    return;
+  }
   if (e.code === "KeyE") {
     if (!e.repeat) focus.down();
     e.preventDefault();
@@ -1688,7 +1780,12 @@ function rotateLook(dx: number, dy: number) {
   player.pitch = T.MathUtils.clamp(player.pitch - dy * 0.0032, -1.14, 1.1);
 }
 canvas.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0) return;
+  if (
+    event.button !== 0 ||
+    creations.arrangement.active() ||
+    creations.tray.visible()
+  )
+    return;
   lastPointerType = event.pointerType;
   if (document.pointerLockElement === canvas) return;
   if (
@@ -1724,16 +1821,17 @@ canvas.addEventListener("pointerdown", (event) => {
 document.addEventListener("pointerlockchange", () => {
   lockPending = false;
   activeDrag = null;
-  keys.clear();
+  if (document.pointerLockElement !== canvas) keys.clear();
   syncPointerCursor();
 });
 document.addEventListener("pointerlockerror", () => {
+  if (creations.arrangement.active()) return;
   lockPending = false;
   lockUnavailable = true;
   syncPointerCursor();
 });
 document.addEventListener("mousemove", (event) => {
-  if (player.first && document.pointerLockElement === canvas)
+  if (!creations.arrangement.active() && document.pointerLockElement === canvas)
     rotateLook(event.movementX, event.movementY);
 });
 canvas.addEventListener("pointermove", (event) => {
@@ -1817,6 +1915,17 @@ const atlas = cityMap(player, () => {
   keys.clear();
 });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (creations.tray.visible()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      creations.tray.close();
+    }
+  },
+  { capture: true },
+);
 canvas.addEventListener("pointerdown", (e) => {
   if (e.button === 2 && !atlas.open() && !character.open() && !settingsOpen()) {
     e.preventDefault();
@@ -1826,16 +1935,31 @@ canvas.addEventListener("pointerdown", (e) => {
 canvas.addEventListener(
   "wheel",
   (e) => {
-    if (!atlas.open() && !character.open() && !settingsOpen() && e.deltaY) {
+    if (
+      !creations.tray.visible() &&
+      !atlas.open() &&
+      !character.open() &&
+      !settingsOpen() &&
+      e.deltaY
+    ) {
       e.preventDefault();
       character.belt.scroll(Math.sign(e.deltaY));
     }
   },
   { passive: false },
 );
-const creations = studio(scene, player, () => {
-  releaseLook();
-  keys.clear();
+const creations = studio(scene, player, releaseLook, {
+  camera,
+  canvas,
+  rotate: rotateLook,
+  clearMovement: () => keys.clear(),
+  refreshCamera: setCamera,
+  query(area) {
+    const result = citySolids(area, pointBoxes);
+    for (const b of civic.placementSolids())
+      if (inFootprint(b, area)) result.solids.push(b);
+    return result;
+  },
 });
 const civic = civicPanel(
   scene,
@@ -1923,6 +2047,8 @@ const focus = focusMode(
     else creations.fromSelection(ctx);
   },
   () =>
+    creations.tray.visible() ||
+    !!creations.arrangement.active() ||
     !!document.querySelector("dialog[open]") ||
     character.open() ||
     settingsOpen() ||

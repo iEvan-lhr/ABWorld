@@ -1,10 +1,12 @@
+import { streetReader } from "./street.ts";
+import { placementWorld } from "./placement-world.ts";
+import { checkPlacement } from "../../frontend/src/civic/placement-space.ts";
 import { selectedProvider } from "./custom-provider.ts";
 import { assemble, normalizeSizes } from "../../frontend/src/civic/assembly.ts";
 import { goGeneration } from "./go-generation.ts";
 import { placementRights } from "./placement-rights.ts";
 import {
   creationTypes,
-  modelVolume,
   type WorldPosition,
 } from "../../frontend/src/civic/regions.ts";
 import {
@@ -44,6 +46,8 @@ export function creationStore(
   db: DatabaseSync,
   requireEdit: (uid: number, asset: string) => void,
   plots: readonly { x: number; z: number }[] = [],
+  root = process.cwd(),
+  streets = streetReader(db, plots),
 ) {
   db.exec(
     `CREATE TABLE IF NOT EXISTS creation_rights(hash TEXT PRIMARY KEY,mode TEXT);CREATE TABLE IF NOT EXISTS creations(id INTEGER PRIMARY KEY,uid INTEGER,home INTEGER,anchor TEXT,mode TEXT,hash TEXT,blueprint TEXT,state TEXT DEFAULT '草案',stock INTEGER DEFAULT 0,price INTEGER DEFAULT 0,stamp TEXT DEFAULT CURRENT_TIMESTAMP);CREATE UNIQUE INDEX IF NOT EXISTS creations_slot ON creations(home,anchor) WHERE state='已摆放';CREATE TABLE IF NOT EXISTS purchases(uid INTEGER,product INTEGER,count INTEGER,PRIMARY KEY(uid,product));`,
@@ -56,6 +60,7 @@ export function creationStore(
   )
     db.exec("ALTER TABLE creations ADD COLUMN scene_context TEXT");
   const rights = placementRights(db, plots);
+  const neighborhood = placementWorld(db, root, plots, streets);
   const existing = db.prepare("PRAGMA table_info(creations)").all();
   for (const col of ["position", "category"])
     if (!existing.some((r) => r.name === col))
@@ -529,39 +534,19 @@ export function creationStore(
             if (!Object.hasOwn(anchors, preset)) throw Error("请选择摆放位置");
             const a = anchors[preset as Anchor],
               h = plots[s.home.id];
-            pos = { x: h.x + a.x, y: 0.14, z: h.z + a.z, yaw: 0 };
+            pos = {
+              x: h.x + a.x,
+              y: preset.startsWith("hall") ? 0.133 : 0.09,
+              z: h.z + a.z,
+              yaw: 0,
+            };
           }
-          const box = rights.check(uid, {
+          const placement = {
             ...pos,
             blueprint: parseBlueprint(JSON.parse(String(c.blueprint))),
-          });
-          for (const row of db
-            .prepare(
-              "SELECT home,anchor,blueprint,position FROM creations WHERE state='已摆放'",
-            )
-            .all()) {
-            const a = anchors[row.anchor as Anchor],
-              h = plots[Number(row.home)];
-            const loc = row.position
-              ? JSON.parse(String(row.position))
-              : a && h
-                ? { x: h.x + a.x, y: 0.14, z: h.z + a.z, yaw: 0 }
-                : null;
-            if (!loc) continue;
-            const other = modelVolume({
-              ...loc,
-              blueprint: JSON.parse(String(row.blueprint)),
-            });
-            if (
-              box.minX < other.maxX &&
-              box.maxX > other.minX &&
-              box.minY < other.maxY &&
-              box.maxY > other.minY &&
-              box.minZ < other.maxZ &&
-              box.maxZ > other.minZ
-            )
-              throw Error("该位置与已摆放的物品重叠");
-          }
+          };
+          rights.check(uid, placement);
+          checkPlacement(placement, neighborhood);
           db.prepare(
             "UPDATE creations SET state='已摆放',anchor=?,position=? WHERE id=?",
           ).run(b.position ? null : preset, JSON.stringify(pos), c.id);

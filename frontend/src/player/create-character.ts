@@ -1,48 +1,61 @@
+import { geoFrom } from "../packed-geometry.ts";
+import {
+  decodePortrait,
+  shapeFace,
+  playerRigId,
+  type PortraitBank,
+} from "./portrait-morph.ts";
+import type { RigPacket } from "../types.ts";
+import { wardrobePicker } from "./wardrobe-picker.ts";
+import { fitArmPose } from "./wardrobe-pose.ts";
+import { fabricDyes, hairStyles } from "./wardrobe.ts";
+import {
+  harmonizeFace,
+  presetAppearance,
+  randomAppearance,
+  relaxedFace,
+} from "./face-generation.ts";
+import {
+  portraitMaterial,
+  bindPortraitSurface,
+  loadPortraitAtlases,
+} from "./portrait-surface.ts";
+import { portraitAnchors } from "./portrait-focus.ts";
+import { FaceHistory } from "./face-history.ts";
+import { facialHandle } from "./face-handles.ts";
 import * as T from "three";
 import { gunzipSync, strFromU8 } from "fflate";
 import {
   baseFace,
   rememberFace,
-  shapeFace,
   skins,
   robes,
   type FaceStyle,
 } from "./face.ts";
-import { faceTraits as traits, looks, type Choice } from "./face-schema.ts";
+import {
+  faceTraits as traits,
+  materialTraits,
+  looks,
+  sculptPresets,
+  sculptRegions,
+  type Choice,
+} from "./face-schema.ts";
 import { adornments } from "./adornments.ts";
 import { characterAI, setupCharacterAI } from "./ai-setup.ts";
 import { suggestAppearance } from "../workshop/model.ts";
 async function previewGeometry() {
-  const r = await fetch("./洛阳漫游资源/people/3.js");
+  const r = await fetch(`./洛阳漫游资源/people/${playerRigId}.js`);
   if (!r.ok) throw Error("角色模型载入失败");
   const payload = (await r.text()).split("'")[3];
   const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  const model = JSON.parse(strFromU8(gunzipSync(bytes(payload))));
-  const geo = new T.BufferGeometry();
-  const read = (a: [string, number, string, boolean?]) => {
-    const b = bytes(a[2]).buffer;
-    const data =
-      a[0] === "Uint32Array"
-        ? new Uint32Array(b)
-        : a[0] === "Uint16Array"
-          ? new Uint16Array(b)
-          : a[0] === "Uint8Array"
-            ? new Uint8Array(b)
-            : new Float32Array(b);
-    return new T.BufferAttribute(data, a[1], !!a[3]);
+  const model = JSON.parse(strFromU8(gunzipSync(bytes(payload)))) as RigPacket;
+  const geo = geoFrom(model.body);
+  for (const group of model.groups) geo.addGroup(...group);
+  return {
+    geo,
+    idle: model.cycles.idle[0],
+    bank: decodePortrait(model.portrait, geo),
   };
-  for (const [src, dst] of Object.entries({
-    POSITION: "position",
-    COLOR_0: "color",
-    NORMAL: "normal",
-    JOINTS_0: "skinIndex",
-    WEIGHTS_0: "skinWeight",
-  }))
-    geo.setAttribute(dst, read(model.body.attrs[src]));
-  if (model.body.indices) geo.setIndex(read(model.body.indices));
-  for (const [start, count, material] of model.groups)
-    geo.addGroup(start, count, material);
-  return geo;
 }
 export async function createCharacter(name: string, edit = false) {
   const r = await fetch("/api/character/appearance", { cache: "no-store" });
@@ -57,9 +70,57 @@ export async function createCharacter(name: string, edit = false) {
     canvas = document.querySelector<HTMLCanvasElement>("#faceCanvas")!,
     note = document.getElementById("faceNote")!,
     confirm = document.querySelector<HTMLButtonElement>("#faceConfirm")!;
-  const f: FaceStyle = { ...baseFace, ...(saved ?? {}) };
-  let yaw = 0,
-    full = false;
+  const f: FaceStyle = saved ? { ...baseFace, ...saved } : { ...relaxedFace };
+  const history = new FaceHistory(f);
+  const undo = document.querySelector<HTMLButtonElement>("#faceUndo")!;
+  const redo = document.querySelector<HTMLButtonElement>("#faceRedo")!;
+  const focus = document.querySelector<HTMLButtonElement>("#faceFocus")!;
+  let revision = 0,
+    yaw = 0,
+    full = false,
+    closeup = false;
+  function updateHistoryButtons() {
+    undo.disabled = !history.canUndo;
+    redo.disabled = !history.canRedo;
+  }
+  function recordDraft() {
+    history.record(f, preset.value);
+    revision++;
+    updateHistoryButtons();
+  }
+  function restoreDraft(direction: -1 | 1) {
+    const saved = history.step(direction);
+    if (!saved) return;
+    Object.assign(f, saved.face);
+    preset.value = saved.preset;
+    revision++;
+    syncControls();
+    updateHistoryButtons();
+    render(true);
+  }
+  undo.onclick = () => restoreDraft(-1);
+  redo.onclick = () => restoreDraft(1);
+  const historyKeys = (e: KeyboardEvent) => {
+    if (
+      panel.hidden ||
+      document.querySelector("dialog[open]") ||
+      !(e.ctrlKey || e.metaKey) ||
+      e.altKey
+    )
+      return;
+    if (
+      e.target instanceof HTMLElement &&
+      e.target.matches(
+        'textarea, input:not([type="range"]), [contenteditable="true"]',
+      )
+    )
+      return;
+    const key = e.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    e.preventDefault();
+    restoreDraft(key === "y" || e.shiftKey ? 1 : -1);
+  };
+  document.addEventListener("keydown", historyKeys);
   if (edit) {
     confirm.textContent = "保存角色，返回洛阳";
     document.getElementById("faceStepNext")!.textContent = "返回洛阳";
@@ -73,6 +134,7 @@ export async function createCharacter(name: string, edit = false) {
       line = document.createElement("label"),
       input = document.createElement("input"),
       out = document.createElement("output");
+    line.dataset.trait = k;
     line.textContent = label;
     input.type = "range";
     input.min = "-100";
@@ -82,12 +144,63 @@ export async function createCharacter(name: string, edit = false) {
     input.oninput = () => {
       f[k] = Number(input.value) / 100;
       out.textContent = input.value;
-      render(true);
+      preset.value = "";
+      revision++;
+      if (materialTraits.has(k)) render(false);
+      else scheduleMorph();
     };
+    input.onchange = recordDraft;
     line.append(input, out);
     document.getElementById("faceTraits")!.append(line);
     ctrls.set(k, input);
   }
+  const preset = document.querySelector<HTMLSelectElement>("#facePreset")!;
+  for (const name of Object.keys(sculptPresets))
+    preset.add(new Option(name, name));
+  preset.onchange = () => {
+    const selected = sculptPresets[preset.value as keyof typeof sculptPresets];
+    if (!selected) return;
+    Object.assign(f, presetAppearance(selected, f));
+    syncControls();
+    recordDraft();
+    render(true);
+  };
+  let region: keyof typeof sculptRegions = "骨相";
+  const tabs = document.getElementById("sculptRegions")!;
+  function showRegion() {
+    const keys = new Set<string>(sculptRegions[region]);
+    for (const [k, input] of ctrls) input.parentElement!.hidden = !keys.has(k);
+    for (const button of tabs.querySelectorAll("button"))
+      button.setAttribute(
+        "aria-pressed",
+        String(button.textContent === region),
+      );
+  }
+  for (const name of Object.keys(
+    sculptRegions,
+  ) as (keyof typeof sculptRegions)[]) {
+    const button = document.createElement("button");
+    button.textContent = name;
+    button.onclick = () => {
+      region = name;
+      if (closeup && name === "耳部" && Math.abs(Math.sin(yaw)) < 0.5)
+        yaw = Math.PI * 0.42;
+      showRegion();
+      render(false);
+    };
+    tabs.append(button);
+  }
+  showRegion();
+  document.getElementById("regionReset")!.onclick = () => {
+    for (const k of sculptRegions[region]) f[k] = 0;
+    if (region === "眉眼") f.eyeShape = 0;
+    if (region === "鼻部") f.noseShape = 0;
+    if (region === "口唇") f.mouthShape = 0;
+    preset.value = "";
+    recordDraft();
+    syncControls();
+    render(true);
+  };
   const choices: HTMLButtonElement[][] = [];
   for (const [key, colors] of [
     ["skin", skins],
@@ -96,12 +209,14 @@ export async function createCharacter(name: string, edit = false) {
     const buttons = colors.map((c, i) => {
       const b = document.createElement("button");
       b.style.background = c;
+      if (key === "robe") b.title = fabricDyes[i].name;
       b.setAttribute(
         "aria-label",
         (key === "skin" ? "肤色" : "衣色") + (i + 1),
       );
       b.onclick = () => {
         f[key] = i;
+        recordDraft();
         render(false);
       };
       document.getElementById("face" + key)!.append(b);
@@ -119,6 +234,7 @@ export async function createCharacter(name: string, edit = false) {
     mouthShape: "唇型",
   };
   for (const key of Object.keys(looks) as Choice[]) {
+    if (key === "hair" || key === "outfit") continue;
     const label = document.createElement("label"),
       select = document.createElement("select");
     label.textContent = choiceLabels[key];
@@ -126,13 +242,34 @@ export async function createCharacter(name: string, edit = false) {
     looks[key].forEach((text, i) => select.add(new Option(text, String(i))));
     select.value = String(f[key]);
     select.onchange = () => {
+      if (["eyeShape", "noseShape", "mouthShape"].includes(key))
+        preset.value = "";
       f[key] = Number(select.value);
+      recordDraft();
       render(true);
     };
     label.append(select);
     document.getElementById("lookChoices")!.append(label);
     selectors.set(key, select);
   }
+  let restPose: number[] | undefined;
+  const syncWardrobe = wardrobePicker(
+    document.getElementById("wardrobePicker")!,
+    f,
+    (portraitView) => {
+      full = !portraitView;
+      closeup = false;
+      focus.setAttribute("aria-pressed", "false");
+      dragButton.hidden = full;
+      document.getElementById("faceZoom")!.textContent = full ? "面部" : "全身";
+      render(false);
+    },
+    (patch) => {
+      Object.assign(f, patch);
+      recordDraft();
+      render(true);
+    },
+  );
   function syncControls() {
     for (const [k, input] of ctrls) {
       input.value = String(Math.round(f[k] * 100));
@@ -141,10 +278,15 @@ export async function createCharacter(name: string, edit = false) {
     for (const [k, select] of selectors) select.value = String(f[k]);
   }
   let ornamentKey = "",
-    removeOrnaments: (() => void) | undefined;
+    worn: ReturnType<typeof adornments> | undefined;
   let geom: T.BufferGeometry | undefined,
     source: T.BufferAttribute | undefined,
+    bank: PortraitBank | undefined,
+    fittedFocus: ReturnType<typeof portraitAnchors> | undefined,
     renderer: T.WebGLRenderer | undefined;
+  const portrait = portraitMaterial();
+  const focusPoint = new T.Vector3();
+  const upAxis = new T.Vector3(0, 1, 0);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 1, 0.05, 800),
     group = new T.Group(),
@@ -155,96 +297,228 @@ export async function createCharacter(name: string, edit = false) {
       "#514a41",
       "#39332f",
       "#c9af84",
-    ].map(
-      (color) =>
-        new T.MeshLambertMaterial({
-          color,
-          vertexColors: true,
-          side: T.DoubleSide,
-        }),
+    ].map((color, i) =>
+      i === 0
+        ? portrait.material
+        : new T.MeshLambertMaterial({
+            color,
+            vertexColors: true,
+            side: T.DoubleSide,
+          }),
     );
   scene.background = null;
-  scene.add(group, new T.HemisphereLight("#fff5db", "#afa999", 2));
-  const sun = new T.DirectionalLight("#fff2da", 2);
-  sun.position.set(-45, 110, 100);
-  scene.add(sun);
+  scene.add(group, new T.HemisphereLight("#e8eff6", "#bda99f", 1.65));
+  const keyLight = new T.DirectionalLight("#fff1df", 2.35);
+  keyLight.position.set(-65, 82, 95);
+  const rimLight = new T.DirectionalLight("#d4e6fb", 1.6);
+  rimLight.position.set(62, 60, -75);
+  const fill = new T.DirectionalLight("#f3efeb", 0.58);
+  fill.position.set(58, 17, 85);
+  scene.add(keyLight, rimLight, fill);
+  let pendingFrame = 0,
+    viewWidth = 0,
+    viewHeight = 0;
+  function scheduleMorph() {
+    if (!pendingFrame)
+      pendingFrame = requestAnimationFrame(() => {
+        pendingFrame = 0;
+        render(true);
+      });
+  }
   function render(morph: boolean) {
+    syncWardrobe();
     choices[0]?.forEach((b, i) =>
       b.setAttribute("aria-pressed", String(f.skin === i)),
     );
     choices[1]?.forEach((b, i) =>
       b.setAttribute("aria-pressed", String(f.robe === i)),
     );
-    if (!geom || !source || !renderer) return;
-    if (morph) shapeFace(geom, source, f);
-    materials[0].color.set(skins[f.skin]);
-    materials[1].color.set(robes[f.robe]);
-    const appearanceKey = [f.hair, f.outfit, f.robe].join("/");
-    if (appearanceKey !== ornamentKey) {
-      removeOrnaments?.();
-      removeOrnaments = adornments(f, group, group);
+    if (!geom || !source || !renderer || !bank) return;
+    if (morph) shapeFace(geom, source, f, bank);
+    portrait.update(f);
+    const appearanceKey = [f.hair, f.outfit, f.robe, f.gender].join("/");
+    if (bodyMesh && restPose && appearanceKey !== ornamentKey) {
+      bodyMesh.skeleton.bones.forEach((bone, i) => {
+        bone.position.fromArray(restPose!, i * 7);
+        bone.quaternion.fromArray(restPose!, i * 7 + 3);
+      });
+      fitArmPose(bodyMesh.skeleton.bones, f.outfit, 1);
+      worn?.dispose();
+      worn = adornments(f, bodyMesh);
       ornamentKey = appearanceKey;
     }
+    if (morph) worn?.fit(f);
     group.rotation.y = yaw;
+    for (const b of panel.querySelectorAll<HTMLButtonElement>("[data-yaw]"))
+      b.setAttribute(
+        "aria-pressed",
+        String(
+          Math.cos(yaw - (Number(b.dataset.yaw) * Math.PI) / 180) > 0.9999,
+        ),
+      );
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
+    if (viewWidth !== w || viewHeight !== h) {
+      renderer.setSize(w, h, false);
+      viewWidth = w;
+      viewHeight = h;
+    }
     camera.aspect = w / h;
-    const target = full ? 90 : f.hair === 1 ? 159 : 157;
-    const distance =
-      (full ? 345 : f.hair === 1 ? 105 : 92) * Math.max(1, 0.8 / camera.aspect);
-    camera.position.set(0, target + 1, distance);
-    camera.lookAt(0, target, 0);
+    const crownExtra = hairStyles[f.hair].top - 180;
+    let distance = full ? 344 + crownExtra * 1.5 : 75 + crownExtra * 1.75;
+    focusPoint.set(
+      full ? 0 : Math.sin(yaw) * 4.5,
+      full ? 90 + crownExtra * 0.35 : 164 + crownExtra * 0.45,
+      0,
+    );
+    if (closeup && fittedFocus) {
+      distance = fittedFocus(
+        region,
+        yaw,
+        geom.getAttribute("position") as T.BufferAttribute,
+        focusPoint,
+      );
+      focusPoint.applyAxisAngle(upAxis, yaw);
+    }
+    if (!dragging || !closeup) {
+      camera.position.copy(focusPoint);
+      camera.position.z += distance * Math.max(1, 0.8 / camera.aspect);
+      camera.position.y += closeup ? 0 : 1;
+      camera.lookAt(focusPoint);
+    }
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
+  const dragButton = document.querySelector<HTMLButtonElement>("#faceDrag")!;
+  let direct = false;
+  dragButton.onclick = () => {
+    direct = !direct;
+    dragButton.setAttribute("aria-pressed", String(direct));
+    canvas.style.cursor = direct ? "crosshair" : "grab";
+  };
+  const ray = new T.Raycaster();
+  let bodyMesh: T.SkinnedMesh | undefined;
+  let dragging:
+    | {
+        handle: NonNullable<ReturnType<typeof facialHandle>>;
+        x: number;
+        y: number;
+        h: number;
+        v: number;
+        sign: number;
+      }
+    | undefined;
   let lastX: number | undefined;
   canvas.onpointerdown = (e) => {
+    if (direct && !full && bodyMesh && source) {
+      const rect = canvas.getBoundingClientRect();
+      ray.setFromCamera(
+        new T.Vector2(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          1 - ((e.clientY - rect.top) / rect.height) * 2,
+        ),
+        camera,
+      );
+      const hit = ray.intersectObject(bodyMesh, false)[0];
+      if (!hit?.face || hit.face.materialIndex !== 0) return;
+      const id = hit.face.a,
+        x = source.getX(id),
+        profile = Math.abs(Math.sin(yaw)) > 0.6;
+      const handle = facialHandle(x, source.getY(id), source.getZ(id), profile);
+      if (!handle) return;
+      const sign = profile
+        ? Math.sign(Math.sin(yaw))
+        : (Math.sign(x) || 1) * (Math.sign(Math.cos(yaw)) || 1);
+      dragging = {
+        handle,
+        x: e.clientX,
+        y: e.clientY,
+        h: f[handle.horizontal],
+        v: f[handle.upward],
+        sign: handle.horizontal === "socket" ? -sign : sign,
+      };
+      region = handle.region;
+      document.querySelector<HTMLDetailsElement>("#faceFine")!.open = true;
+      showRegion();
+    }
     lastX = e.clientX;
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove = (e) => {
     if (lastX === undefined) return;
+    if (dragging) {
+      const { handle, x, y, h, v, sign } = dragging;
+      const scale = Math.max(50, canvas.clientHeight * 0.19);
+      const up = ["chin", "earLength", "faceLength"].includes(handle.upward)
+        ? -1
+        : 1;
+      f[handle.horizontal] = T.MathUtils.clamp(
+        h + (sign * (e.clientX - x)) / scale,
+        -1,
+        1,
+      );
+      f[handle.upward] = T.MathUtils.clamp(
+        v + (up * (y - e.clientY)) / scale,
+        -1,
+        1,
+      );
+      preset.value = "";
+      revision++;
+      syncControls();
+      scheduleMorph();
+      return;
+    }
     yaw += (e.clientX - lastX) * 0.012;
     lastX = e.clientX;
     render(false);
   };
-  canvas.onlostpointercapture = () => (lastX = undefined);
-  document.getElementById("faceRotate")!.onclick = () => {
-    yaw = Math.abs(yaw) < 0.15 ? Math.PI * 0.45 : 0;
-    document.getElementById("faceRotate")!.textContent =
-      yaw === 0 ? "侧面" : "正面";
+  canvas.onlostpointercapture = () => {
+    const movedFace = !!dragging;
+    dragging = undefined;
+    if (movedFace) {
+      recordDraft();
+      render(false);
+    }
+    lastX = undefined;
+  };
+  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-yaw]"))
+    button.onclick = () => {
+      yaw = (Number(button.dataset.yaw) * Math.PI) / 180;
+      render(false);
+    };
+  focus.onclick = () => {
+    closeup = !closeup;
+    full = false;
+    if (closeup && region === "耳部" && Math.abs(Math.sin(yaw)) < 0.5)
+      yaw = Math.PI * 0.42;
+    dragButton.hidden = false;
+    document.getElementById("faceZoom")!.textContent = "全身";
+    focus.setAttribute("aria-pressed", String(closeup));
     render(false);
   };
   document.getElementById("faceZoom")!.onclick = () => {
     full = !full;
+    closeup = false;
+    focus.setAttribute("aria-pressed", "false");
+    dragButton.hidden = full;
     document.getElementById("faceZoom")!.textContent = full ? "面部" : "全身";
     render(false);
   };
-  document.getElementById("faceRandom")!.onclick = () => {
-    for (const [k, input] of ctrls) {
-      input.value = String(Math.round(Math.random() * 160 - 80));
-      f[k] = Number(input.value) / 100;
-      input.nextElementSibling!.textContent = input.value;
-    }
-    for (const k of Object.keys(looks) as Choice[])
-      f[k] = Math.floor(Math.random() * looks[k].length);
+  function applyGenerated(fresh: FaceStyle) {
+    preset.value = "";
+    Object.assign(f, fresh);
     syncControls();
-    f.skin = Math.floor(Math.random() * skins.length);
-    f.robe = Math.floor(Math.random() * robes.length);
+    recordDraft();
     render(true);
-  };
+  }
+  document.getElementById("faceRandom")!.onclick = () =>
+    applyGenerated(randomAppearance());
+  document.getElementById("faceHarmonize")!.onclick = () =>
+    applyGenerated(harmonizeFace(f));
   const aiNote = document.getElementById("faceAIStatus")!,
     aiButton = document.querySelector<HTMLButtonElement>("#generateFace")!,
     aiCfg = document.querySelector<HTMLButtonElement>("#configureFaceAI")!;
-  let revision = 0;
-  panel.addEventListener("input", () => revision++);
-  document
-    .getElementById("faceRandom")!
-    .addEventListener("click", () => revision++);
-  for (const buttons of choices)
-    for (const b of buttons) b.addEventListener("click", () => revision++);
   let aiRequest: AbortController | undefined;
   aiCfg.onclick = async () => {
     await setupCharacterAI();
@@ -279,9 +553,7 @@ export async function createCharacter(name: string, edit = false) {
         aiNote.textContent = "你已更改预览，保留当前外观。";
         return;
       }
-      Object.assign(f, next);
-      syncControls();
-      render(true);
+      applyGenerated(next);
       aiNote.textContent = "外观已应用到预览，可继续微调。";
     } catch (e) {
       aiNote.textContent = ctrl.signal.aborted
@@ -300,11 +572,36 @@ export async function createCharacter(name: string, edit = false) {
   async function load() {
     try {
       note.textContent = "载入角色模型…";
-      geom = await previewGeometry();
+      const [loaded, atlases] = await Promise.all([
+        previewGeometry(),
+        loadPortraitAtlases(),
+      ]);
+      portrait.setAtlases(atlases);
+      geom = loaded.geo;
+      bank = loaded.bank;
+      restPose = loaded.idle;
       source = (geom.getAttribute("position") as T.BufferAttribute).clone();
+      bindPortraitSurface(geom, source);
+      fittedFocus = portraitAnchors(source);
       renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
       renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-      group.add(new T.Mesh(geom, materials));
+      bodyMesh = new T.SkinnedMesh(geom, materials);
+      const bones = Array.from({ length: loaded.idle.length / 7 }, (_, i) => {
+        const bone = new T.Bone();
+        bone.position.fromArray(loaded.idle, i * 7);
+        bone.quaternion.fromArray(loaded.idle, i * 7 + 3);
+        bodyMesh!.add(bone);
+        return bone;
+      });
+      bodyMesh.bind(
+        new T.Skeleton(
+          bones,
+          bones.map(() => new T.Matrix4()),
+        ),
+        new T.Matrix4(),
+      );
+      bodyMesh.boundingSphere = new T.Sphere(new T.Vector3(0, 90, 0), 125);
+      group.add(bodyMesh);
       render(true);
       note.textContent = "";
       confirm.disabled = false;
@@ -335,10 +632,13 @@ export async function createCharacter(name: string, edit = false) {
       }
     };
   });
-  removeOrnaments?.();
+  worn?.dispose();
+  cancelAnimationFrame(pendingFrame);
   obs.disconnect();
+  document.removeEventListener("keydown", historyKeys);
   renderer?.dispose();
   renderer?.forceContextLoss();
+  bodyMesh?.skeleton.dispose();
   geom?.dispose();
   materials.forEach((m) => m.dispose());
   panel.hidden = true;

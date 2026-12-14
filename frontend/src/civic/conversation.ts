@@ -1,5 +1,4 @@
-import * as T from "three";
-import { buildObject } from "../workshop/geometry.ts";
+import { workThumbnails } from "./work-thumbnails.ts";
 import type { Blueprint } from "../workshop/blueprint.ts";
 import { creationTypes } from "./regions.ts";
 interface Work {
@@ -26,7 +25,7 @@ interface Turn {
 export function conversation(
   api: (path: string, body?: unknown) => Promise<any>,
   preview: (b: Blueprint) => void,
-  place: (p: any) => Promise<void>,
+  place: (p: Work) => void,
   release: () => void,
 ) {
   const get = (id: string) => document.getElementById(id)!,
@@ -46,58 +45,7 @@ export function conversation(
     choosing = false,
     version = 0;
   const group = new Set<number>();
-  const thumbs = new Map<string, string>();
-  let renderer: T.WebGLRenderer | undefined;
-  const images = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        images.unobserve(e.target);
-        const img = e.target as HTMLImageElement,
-          w = works.find((w) => w.id === Number(img.dataset.id));
-        if (!w) continue;
-        try {
-          let url = thumbs.get(w.hash);
-          if (!url) {
-            renderer ??= new T.WebGLRenderer({ antialias: true, alpha: true });
-            renderer.setSize(165, 110, false);
-            const scene = new T.Scene(),
-              camera = new T.PerspectiveCamera(33, 1.5, 0.005, 150),
-              model = buildObject({
-                blueprint: w.blueprint,
-                x: 0,
-                y: 0,
-                z: 0,
-                yaw: 0,
-              });
-            scene.add(
-              model.group,
-              new T.HemisphereLight("#fff9e9", "#aab09a", 2.3),
-            );
-            const sun = new T.DirectionalLight("#fff7dc", 2.3);
-            sun.position.set(3, 6, 4);
-            scene.add(sun);
-            const box = new T.Box3().setFromObject(model.group),
-              center = box.getCenter(new T.Vector3()),
-              r = Math.max(0.1, box.getSize(new T.Vector3()).length()) * 1.65;
-            camera.position
-              .copy(center)
-              .addScaledVector(new T.Vector3(0.72, 0.45, 0.86).normalize(), r);
-            camera.lookAt(center);
-            renderer.render(scene, camera);
-            url = renderer.domElement.toDataURL("image/png");
-            model.dispose();
-            if (thumbs.size >= 120) thumbs.delete(thumbs.keys().next().value!);
-            thumbs.set(w.hash, url);
-          }
-          img.src = url;
-        } catch {
-          img.alt = w.blueprint.name;
-        }
-      }
-    },
-    { root: gallery },
-  );
+  const images = workThumbnails(gallery);
   const cat = (v: string | null | undefined) =>
     creationTypes[v as keyof typeof creationTypes] ?? "作品";
   function show(w: Work) {
@@ -109,7 +57,7 @@ export function conversation(
     button("quickPlace").hidden = w.state !== "草案";
   }
   function cards() {
-    images.disconnect();
+    images.clear();
     gallery.replaceChildren();
     get("chatCount").textContent = String(works.length);
     for (const w of works) {
@@ -144,7 +92,7 @@ export function conversation(
         cards();
       };
       gallery.append(b);
-      images.observe(img);
+      images.watch(img, w);
     }
     button("combineSelect").hidden = works.length < 2;
     if (!works.length) {
@@ -292,8 +240,7 @@ export function conversation(
     selected = undefined;
   };
   button("quickPlace").onclick = () => {
-    if (selected)
-      void place(selected).catch((e) => (note.textContent = e.message));
+    if (selected) place(selected);
   };
   button("quickClose").onclick = () => dialog.close();
   dialog.addEventListener("close", () => {

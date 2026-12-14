@@ -1,0 +1,388 @@
+{
+  "hairStyles": [
+    {
+      "name": "短束发",
+      "part": 1.45,
+      "top": 180
+    },
+    {
+      "name": "高髻",
+      "part": 0.58,
+      "top": 187
+    },
+    {
+      "name": "双髻",
+      "part": 0,
+      "top": 182
+    },
+    {
+      "name": "垂髻",
+      "part": -1.15,
+      "top": 180
+    },
+    {
+      "name": "半束披发",
+      "part": 0.65,
+      "top": 182
+    },
+    {
+      "name": "绯带高马尾",
+      "part": -1.7,
+      "top": 185
+    },
+    {
+      "name": "侧垂长辫",
+      "part": -2.7,
+      "top": 180
+    },
+    {
+      "name": "双垂编发",
+      "part": 0,
+      "top": 180
+    },
+    {
+      "name": "绞丝盘髻",
+      "part": 0.9,
+      "top": 183
+    },
+    {
+      "name": "青玉斜簪",
+      "part": 2.2,
+      "top": 185
+    },
+    {
+      "name": "素绫半髻",
+      "part": -1.8,
+      "top": 184
+    },
+    {
+      "name": "环形双鬟",
+      "part": 0,
+      "top": 186
+    },
+    {
+      "name": "墨色幅巾",
+      "part": 1.1,
+      "top": 184
+    },
+    {
+      "name": "折角青帻",
+      "part": -0.6,
+      "top": 185
+    },
+    {
+      "name": "偏分低束",
+      "part": -3,
+      "top": 180
+    },
+    {
+      "name": "绕额编冠",
+      "part": 1.5,
+      "top": 182
+    },
+    {
+      "name": "飞燕高鬟",
+      "part": 0.3,
+      "top": 191
+    },
+    {
+      "name": "云鬓垂珠",
+      "part": -2.4,
+      "top": 184
+    }
+  ],
+  "outfits": [
+    {
+      "name": "交领常服",
+      "cut": "straight",
+      "layer": "plain",
+      "waist": 103,
+      "hem": 66,
+      "spread": 19,
+      "sleeve": 0.05,
+      "pleats": 6,
+      "edging": "#36463f",
+      "braid": "#b4a482"
+    },
+    {
+      "name": "宽袖长袍",
+      "cut": "straight",
+      "layer": "plain",
+      "waist": 104,
+      "hem": 31,
+      "spread": 25,
+      "sleeve": 0.9,
+      "pleats": 8,
+      "edging": "#414457",
+      "braid": "#baaa94"
+    },
+    {
+      "name": "束腰短褶",
+      "cut": "split",
+      "layer": "plain",
+      "waist": 102,
+      "hem": 76,
+      "spread": 18,
+      "sleeve": -0.35,
+      "pleats": 5,
+      "edging": "#493934",
+      "braid": "#bc9272"
+    },
+    {
+      "name": "书斋直裾",
+      "cut": "straight",
+      "layer": "stole",
+      "waist": 106,
+      "hem": 38,
+      "spread": 22,
+      "sleeve": 0.3,
+      "pleats": 6,
+      "edging": "#465a60",
+      "braid": "#d3c6a7"
+    },
+    {
+      "name": "驿路短披",
+      "cut": "split",
+      "layer": "cape",
+      "waist": 101,
+      "hem": 60,
+      "spread": 21,
+      "sleeve": -0.3,
+      "pleats": 5,
+      "edging": "#58473c",
+      "braid": "#bc9665"
+    },
+    {
+      "name": "青囊采药衣",
+      "cut": "straight",
+      "layer": "apron",
+      "waist": 105,
+      "hem": 66,
+      "spread": 19,
+      "sleeve": -0.18,
+      "pleats": 6,
+      "edging": "#405953",
+      "braid": "#c6b98e"
+    },
+    {
+      "name": "绣缘襦裙",
+      "cut": "pleated",
+      "layer": "plain",
+      "waist": 118,
+      "hem": 23,
+      "spread": 30,
+      "sleeve": 0.44,
+      "pleats": 14,
+      "edging": "#75454b",
+      "braid": "#dbbf92"
+    },
+    {
+      "name": "层叠曲裾",
+      "cut": "wrap",
+      "layer": "plain",
+      "waist": 109,
+      "hem": 27,
+      "spread": 26,
+      "sleeve": 0.47,
+      "pleats": 9,
+      "edging": "#524662",
+      "braid": "#cdb88a"
+    },
+    {
+      "name": "窄袖骑装",
+      "cut": "split",
+      "layer": "vest",
+      "waist": 102,
+      "hem": 72,
+      "spread": 18,
+      "sleeve": -0.48,
+      "pleats": 5,
+      "edging": "#423632",
+      "braid": "#b7976b"
+    },
+    {
+      "name": "织锦大袖礼衣",
+      "cut": "pleated",
+      "layer": "panel",
+      "waist": 108,
+      "hem": 20,
+      "spread": 29,
+      "sleeve": 1.12,
+      "pleats": 12,
+      "edging": "#68383e",
+      "braid": "#d1ae6f"
+    },
+    {
+      "name": "绫罗披帛",
+      "cut": "pleated",
+      "layer": "scarf",
+      "waist": 117,
+      "hem": 29,
+      "spread": 29,
+      "sleeve": 0.51,
+      "pleats": 10,
+      "edging": "#7c6359",
+      "braid": "#ddcda4"
+    },
+    {
+      "name": "疏林鹤氅",
+      "cut": "straight",
+      "layer": "mantle",
+      "waist": 103,
+      "hem": 35,
+      "spread": 24,
+      "sleeve": 0.66,
+      "pleats": 7,
+      "edging": "#424e56",
+      "braid": "#c6bcab"
+    },
+    {
+      "name": "陶坊围裳",
+      "cut": "split",
+      "layer": "apron",
+      "waist": 101,
+      "hem": 64,
+      "spread": 21,
+      "sleeve": -0.32,
+      "pleats": 7,
+      "edging": "#73523c",
+      "braid": "#c49a72"
+    },
+    {
+      "name": "素绢对襟衫",
+      "cut": "straight",
+      "layer": "vest",
+      "waist": 108,
+      "hem": 46,
+      "spread": 23,
+      "sleeve": 0.18,
+      "pleats": 8,
+      "edging": "#58665e",
+      "braid": "#dbd0b4"
+    },
+    {
+      "name": "百褶高腰裙",
+      "cut": "pleated",
+      "layer": "stole",
+      "waist": 119,
+      "hem": 19,
+      "spread": 31,
+      "sleeve": 0.26,
+      "pleats": 18,
+      "edging": "#494b69",
+      "braid": "#d0bea1"
+    },
+    {
+      "name": "织边商旅袍",
+      "cut": "wrap",
+      "layer": "vest",
+      "waist": 105,
+      "hem": 43,
+      "spread": 23,
+      "sleeve": 0.08,
+      "pleats": 8,
+      "edging": "#52503f",
+      "braid": "#c9aa72"
+    }
+  ],
+  "fabricDyes": [
+    {
+      "name": "青灰",
+      "hex": "#687e79"
+    },
+    {
+      "name": "靛蓝",
+      "hex": "#57728c"
+    },
+    {
+      "name": "绛红",
+      "hex": "#975950"
+    },
+    {
+      "name": "赭黄",
+      "hex": "#887346"
+    },
+    {
+      "name": "紫灰",
+      "hex": "#6f6383"
+    },
+    {
+      "name": "墨灰",
+      "hex": "#505452"
+    },
+    {
+      "name": "素绢",
+      "hex": "#c7bea5"
+    },
+    {
+      "name": "水青",
+      "hex": "#83aaa5"
+    },
+    {
+      "name": "玄青",
+      "hex": "#394958"
+    },
+    {
+      "name": "杏粉",
+      "hex": "#cf9b89"
+    },
+    {
+      "name": "竹青",
+      "hex": "#82916b"
+    },
+    {
+      "name": "栗褐",
+      "hex": "#795746"
+    }
+  ],
+  "ensembles": [
+    {
+      "name": "松间书客",
+      "hair": 9,
+      "outfit": 3,
+      "robe": 6
+    },
+    {
+      "name": "长途驿使",
+      "hair": 13,
+      "outfit": 4,
+      "robe": 3
+    },
+    {
+      "name": "上巳游春",
+      "hair": 11,
+      "outfit": 6,
+      "robe": 9
+    },
+    {
+      "name": "洛水清歌",
+      "hair": 4,
+      "outfit": 10,
+      "robe": 7
+    },
+    {
+      "name": "朱阙礼宾",
+      "hair": 16,
+      "outfit": 9,
+      "robe": 2
+    },
+    {
+      "name": "山居访友",
+      "hair": 12,
+      "outfit": 11,
+      "robe": 8
+    },
+    {
+      "name": "河西行商",
+      "hair": 6,
+      "outfit": 15,
+      "robe": 10
+    },
+    {
+      "name": "夜庭观灯",
+      "hair": 17,
+      "outfit": 14,
+      "robe": 4
+    }
+  ]
+}

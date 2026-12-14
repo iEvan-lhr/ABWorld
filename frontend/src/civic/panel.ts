@@ -1,3 +1,7 @@
+import { vacantModel } from "./vacant-model.ts";
+import { noticeAt } from "./vacant-plan.ts";
+import { streetNotice } from "./street-notice.ts";
+import type { StreetHome } from "./street-types.ts";
 import { generationHeaders } from "../model-base.ts";
 import { repairPicker } from "./repair-picker.ts";
 import { courtyard, doorZ, type Door } from "./courtyard.ts";
@@ -5,7 +9,8 @@ import { homeGuide } from "./home-guide.ts";
 import * as T from "three";
 import plots from "../data/civic-homes.json";
 import { buildObject } from "../workshop/geometry.ts";
-import type { Part, Kind } from "../workshop/blueprint.ts";
+import { furnishings } from "./furnishings.ts";
+import { homeSolids } from "./placement-home.ts";
 import {
   level,
   income,
@@ -14,98 +19,7 @@ import {
   currency,
   tasks,
   type CivicState,
-  type Home,
 } from "./rules.ts";
-function furnish(home: Home) {
-  const p = plots[home.id],
-    parts: Part[] = [];
-  const wood = home.roof?.wood === "dark" ? "dark_wood" : "weathered_wood";
-  const add = (
-    id: string,
-    type: Kind,
-    w: number,
-    h: number,
-    d: number,
-    x: number,
-    y: number,
-    z: number,
-    m: Part["material"] = wood,
-  ) =>
-    parts.push({ id, type, size: [w, h, d], position: [x, y, z], material: m });
-  const r = home.roof;
-  if (r) {
-    const width = Math.min(5.5, p.w * 0.72),
-      top = Math.min(p.eave - 0.45, 2.85);
-    for (let i = 0; i < r.posts; i++)
-      add(
-        "post" + i,
-        "timber_post",
-        0.15,
-        top,
-        0.15,
-        -width / 2 + 0.16 + ((width - 0.32) * i) / (r.posts - 1),
-        0,
-        r.depth - 0.12,
-      );
-    add("beam", "plank", width, 0.19, 0.19, 0, top - 0.17, r.depth - 0.12);
-    for (let i = 0; i < 8; i++)
-      add(
-        "slat" + i,
-        "plank",
-        width + 0.3,
-        0.1,
-        r.depth / 7.4,
-        0,
-        top - 0.035 * i,
-        ((i + 0.5) * r.depth) / 8,
-      );
-  }
-  const y = home.yard;
-  if (y) {
-    const sign = y.bench === "left" ? -1 : 1;
-    add("bench", "bench", 1.35, 0.46, 0.45, sign * 1.55, 0, 0.53);
-    for (let i = 0; i < y.jars; i++)
-      add(
-        "jar" + i,
-        "clay_jar",
-        0.38,
-        0.45 + i * 0.045,
-        0.38,
-        -sign * (1.15 + i * 0.49),
-        0,
-        0.53,
-        i % 2 ? "grey_clay" : "red_clay",
-      );
-    for (const x of [-1.45, 1.45]) {
-      for (let i = 0; i < y.lattice; i++)
-        add(
-          "lat" + parts.length,
-          "plank",
-          0.052,
-          0.94,
-          0.08,
-          x - 0.54 + (i * 1.08) / (y.lattice - 1),
-          1.02,
-          0.025,
-        );
-      for (const h of [1, 1.44, 1.98])
-        add("rail" + parts.length, "plank", 1.22, 0.07, 0.08, x, h, 0.025);
-    }
-  }
-  return buildObject({
-    blueprint: {
-      version: 1,
-      catalogVersion: 1,
-      seed: home.id + 17,
-      name: "公民住宅",
-      parts,
-    },
-    x: p.x + Math.sin(p.yaw) * (p.d / 2),
-    z: p.z + Math.cos(p.yaw) * (p.d / 2),
-    y: 0.09,
-    yaw: p.yaw,
-  });
-}
 export function civicPanel(
   scene: T.Scene,
   player: { x: number; y: number; z: number; angle: number },
@@ -121,15 +35,31 @@ export function civicPanel(
     dlg = el("civicDialog") as HTMLDialogElement;
   const online = location.protocol !== "file:";
   let state: CivicState | undefined,
-    homes: Home[] = [],
+    homes: StreetHome[] = [],
     busy = false,
     last = -Infinity;
   const guide = homeGuide(scene, player);
+  const notice = streetNotice(release, act);
+  const sites = new Map<
+    number,
+    {
+      key: string;
+      object: ReturnType<typeof vacantModel>;
+      solids?: ReturnType<typeof homeSolids>;
+    }
+  >();
+  let nearSite: StreetHome | undefined,
+    sequence = 0;
   let nearDoor: Door | null = null,
     doorBusy = false,
     lastFrame = 0;
   const interact = el("doorAction") as HTMLButtonElement;
   interact.onclick = async () => {
+    if (nearSite && !nearDoor) {
+      guide.arrive(nearSite.id);
+      notice.open(nearSite, homes, state, busy);
+      return;
+    }
     if (!nearDoor || !state || doorBusy) return;
     const door = nearDoor;
     doorBusy = true;
@@ -139,7 +69,7 @@ export function civicPanel(
         true,
       )) as CivicState;
       state = v;
-      homes = homes.map((h) => (h.id === v.home.id ? v.home : h));
+      homes = homes.map((h) => (h.id === v.home.id ? { ...h, ...v.home } : h));
       const o = visible.get(v.home.id);
       if (o) o.yard.opened[door] = v.home[door];
     } catch (e) {
@@ -154,7 +84,9 @@ export function civicPanel(
     {
       key: string;
       yard: ReturnType<typeof courtyard>;
-      obj: ReturnType<typeof furnish>;
+      obj: ReturnType<typeof buildObject>;
+      solids: ReturnType<typeof homeSolids>;
+      doors: string;
     }
   >();
   async function api(route: string, post = false) {
@@ -179,6 +111,7 @@ export function civicPanel(
   }
   function render() {
     if (!state) return;
+    notice.paint(homes, state, busy);
     guide.mark(
       state.home.id,
       plots[state.home.id],
@@ -217,12 +150,20 @@ export function civicPanel(
   async function refresh() {
     if (!online || document.hidden) return;
     try {
-      [state, homes] = await Promise.all([api("state"), api("homes")]);
+      const id = ++sequence;
+      const [nextState, nextHomes, market] = await Promise.all([
+        api("state"),
+        api("homes"),
+        api("housing"),
+      ]);
+      if (id !== sequence) return;
+      state = nextState;
+      homes = nextHomes;
+      last = -Infinity;
       if (state)
         window.dispatchEvent(
           new CustomEvent("civic-home", { detail: plots[state.home.id] }),
         );
-      const market = await api("housing");
       const p = market.project;
       const b = el("restoreVacant") as HTMLButtonElement;
       b.textContent = p
@@ -249,6 +190,11 @@ export function civicPanel(
     } catch (e) {
       el("civicFeedback").textContent = (e as Error).message;
     } finally {
+      if (route.startsWith("housing/repair/"))
+        notice.feedback(
+          Number(route.split("/")[2]),
+          el("civicFeedback").textContent || "",
+        );
       busy = false;
       await refresh();
     }
@@ -266,6 +212,10 @@ export function civicPanel(
     player,
     () => api("housing/candidates"),
     act,
+    (id) => {
+      dlg.close();
+      guide.visit(id, plots[id]);
+    },
   );
   el("openCivic").onclick = () => {
     release();
@@ -285,10 +235,22 @@ export function civicPanel(
     setInterval(() => void refresh(), 15000);
   } else el("openCivic").hidden = true;
   return {
-    interact: () => {
-      if (nearDoor) interact.click();
+    placementSolids: () => {
+      const solids = [...visible.values()].flatMap((o) => o.solids);
+      for (const h of homes) {
+        const site = sites.get(h.id),
+          p = plots[h.id];
+        if (site && Math.hypot(p.x - player.x, p.z - player.z) < 56) {
+          site.solids ??= homeSolids(h, p);
+          solids.push(...site.solids);
+        }
+      }
+      return solids;
     },
-    open: () => dlg.open,
+    interact: () => {
+      if (nearDoor || nearSite) interact.click();
+    },
+    open: () => dlg.open || (el("streetNotice") as HTMLDialogElement).open,
     update(now: number) {
       const dt = Math.min(0.1, (now - lastFrame) / 1000);
       lastFrame = now;
@@ -299,16 +261,41 @@ export function civicPanel(
           (["gate", "hall"] as const).find(
             (k) => Math.hypot(player.x - p.x, player.z - p.z - doorZ[k]) < 2.9,
           ) ?? null;
-        interact.hidden = !nearDoor;
+        nearSite = homes.find(
+          (h) =>
+            h.street !== "occupied" &&
+            player.z > plots[h.id].z + noticeAt.z &&
+            Math.abs(player.y - 0.09) < 2 &&
+            Math.hypot(
+              player.x - plots[h.id].x - noticeAt.x,
+              player.z - plots[h.id].z - noticeAt.z,
+            ) < 3.15,
+        );
+        interact.hidden = !nearDoor && !nearSite;
+        if (!nearDoor && nearSite)
+          interact.textContent = `E · 查看 ${nearSite.id + 1} 号院工牌`;
         if (nearDoor && !doorBusy)
           interact.textContent = `E · ${state.home[nearDoor] ? "关闭" : "推开"}${nearDoor === "gate" ? "院门" : "正房门"}`;
       }
       if (now - last < 450) return;
       last = now;
-      const near = new Set<number>();
+      const near = new Set<number>(),
+        publicNear = new Set<number>();
       for (const h of homes) {
         const p = plots[h.id];
         if (Math.hypot(player.x - p.x, player.z - p.z) > 205) continue;
+        if (h.street !== "occupied") {
+          publicNear.add(h.id);
+          const key = JSON.stringify([h.street, h.roof, h.yard]),
+            prior = sites.get(h.id);
+          if (prior?.key !== key) {
+            prior?.object.dispose();
+            const object = vacantModel(h, p);
+            sites.set(h.id, { key, object });
+            scene.add(object.group);
+          }
+          continue;
+        }
         near.add(h.id);
         if (h.resident && !neighbors.has(h.id)) {
           const entry: { dispose?: () => void } = {};
@@ -328,14 +315,19 @@ export function civicPanel(
         }
         const key = JSON.stringify([h.roof, h.yard, h.gateStyle]),
           prior = visible.get(h.id);
+        const doors = `${h.gate}:${h.hall}`;
         if (prior?.key === key) {
+          if (prior.doors !== doors) {
+            prior.solids = homeSolids(h, p);
+            prior.doors = doors;
+          }
           prior.yard.opened.gate = h.gate;
           prior.yard.opened.hall = h.hall;
           continue;
         }
         prior?.obj.dispose();
         prior?.yard.dispose();
-        const obj = furnish(h);
+        const obj = buildObject(furnishings(h, p));
         obj.group.userData = { asset: `home:${h.id}`, display: "住宅陈设" };
         scene.add(obj.group);
         const yard = courtyard(
@@ -345,8 +337,13 @@ export function civicPanel(
           h.gateStyle,
         );
         scene.add(yard.group);
-        visible.set(h.id, { key, obj, yard });
+        visible.set(h.id, { key, obj, yard, doors, solids: homeSolids(h, p) });
       }
+      for (const [id, site] of sites)
+        if (!publicNear.has(id)) {
+          site.object.dispose();
+          sites.delete(id);
+        }
       for (const [id, o] of visible)
         if (!near.has(id)) {
           o.obj.dispose();
@@ -361,6 +358,8 @@ export function civicPanel(
       guide.update();
     },
     blocks(x: number, z: number, y: number) {
+      for (const site of sites.values())
+        if (site.object.blocks(x, z, y)) return true;
       return [...visible.values()].some(
         (v) => v.obj.blocks(x, z, y) || v.yard.blocks(x, z, y),
       );

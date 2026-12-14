@@ -43,13 +43,14 @@ export function homeVolume(plot: { x: number; z: number }): Volume {
   };
 }
 export function contains(outer: Volume, inner: Volume) {
+  const epsilon = 1e-8; // Resting a raised local origin on the floor can round a boundary by one ULP.
   return (
-    outer.minX <= inner.minX &&
-    outer.minY <= inner.minY &&
-    outer.minZ <= inner.minZ &&
-    outer.maxX >= inner.maxX &&
-    outer.maxY >= inner.maxY &&
-    outer.maxZ >= inner.maxZ
+    outer.minX - epsilon <= inner.minX &&
+    outer.minY - epsilon <= inner.minY &&
+    outer.minZ - epsilon <= inner.minZ &&
+    outer.maxX + epsilon >= inner.maxX &&
+    outer.maxY + epsilon >= inner.maxY &&
+    outer.maxZ + epsilon >= inner.maxZ
   );
 }
 export function modelVolume(p: Placement): Volume {

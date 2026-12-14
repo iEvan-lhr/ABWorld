@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
 	"github.com/labstack/echo/v4"
 	"io"
@@ -70,30 +69,4 @@ func (a *api) modelChat(c echo.Context) error {
 	defer v.Body.Close()
 	c.Response().Header().Set("X-ABWorld-Model-Upstream", "1")
 	return c.Stream(v.StatusCode, "application/json", io.LimitReader(v.Body, 8<<20))
-}
-func (a *api) houses(c echo.Context) error {
-	rows, e := a.db.Query(`SELECT no,roof,yard,resident,gate,hall,gate_style FROM citizens UNION ALL SELECT plot+1,roof,yard,0,0,0,NULL FROM housing_projects WHERE occupant IS NULL ORDER BY no`)
-	if e != nil {
-		return e
-	}
-	defer rows.Close()
-	homes := []echo.Map{}
-	for rows.Next() {
-		var n, r, g, h int
-		var roof, yard, gateStyle sql.NullString
-		if e = rows.Scan(&n, &roof, &yard, &r, &g, &h, &gateStyle); e != nil {
-			return e
-		}
-		toJSON := func(value sql.NullString) json.RawMessage {
-			if !value.Valid {
-				return nil
-			}
-			return json.RawMessage(value.String)
-		}
-		homes = append(homes, echo.Map{"id": n - 1, "roof": toJSON(roof), "yard": toJSON(yard), "gateStyle": toJSON(gateStyle), "resident": r, "gate": g != 0, "hall": h != 0})
-	}
-	if e = rows.Err(); e != nil {
-		return e
-	}
-	return c.JSON(200, homes)
 }

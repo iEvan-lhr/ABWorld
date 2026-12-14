@@ -1,6 +1,15 @@
+import { worldNow, syncClock } from "../world-clock.ts";
+import { workTray } from "./work-tray.ts";
 import { generationHeaders } from "../model-base.ts";
 import { conversation } from "./conversation.ts";
-import { placementUI } from "./placement-ui.ts";
+import { setupRegionGrants } from "./placement-ui.ts";
+import {
+  scenePlacement,
+  type PlacementView,
+  type SceneProduct,
+} from "./scene-placement.ts";
+import { modelSolids, inFootprint } from "./placement-space.ts";
+import type { Region, Volume } from "./regions.ts";
 import { responseJSON } from "./gate-editor.ts";
 import { designView } from "./design-view.ts";
 import type { SceneContext } from "./focus.ts";
@@ -28,20 +37,24 @@ interface Product {
 }
 export function studio(
   scene: T.Scene,
-  player: { x: number; z: number },
+  player: { x: number; y: number; z: number },
   release: () => void,
+  view3d: Omit<PlacementView, "scene" | "player">,
 ) {
   const $ = (s: string) => document.getElementById(s)!,
     field = (s: string) => $(s) as HTMLInputElement,
     dlg = $("studio") as HTMLDialogElement,
     hint = $("studioNotice"),
-    world = new Map<number, ReturnType<typeof buildObject>>();
+    world = new Map<
+      number,
+      ReturnType<typeof buildObject> & {
+        solids: ReturnType<typeof modelSolids>;
+      }
+    >();
   const view = designView();
   let context: SceneContext | undefined,
     previewId = 0;
-  let clockAt = Date.now(),
-    synced = performance.now(),
-    collecting = false;
+  let collecting = false;
   const fmt = new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai",
     month: "2-digit",
@@ -52,7 +65,7 @@ export function studio(
     hour12: false,
   });
   function clock() {
-    const d = clockAt + performance.now() - synced;
+    const d = worldNow();
     $("worldTime").textContent = fmt.format(d);
     $("worldTime").setAttribute("datetime", new Date(d).toISOString());
   }
@@ -66,8 +79,7 @@ export function studio(
         r = await fetch("/api/world/time", { cache: "no-store" }),
         v = await r.json();
       if (Number.isFinite(v.epoch)) {
-        clockAt = v.epoch + (performance.now() - before) / 2;
-        synced = performance.now();
+        syncClock(v.epoch, performance.now() - before);
         clock();
       }
     } catch {}
@@ -150,13 +162,7 @@ export function studio(
         ),
       );
       if (p.state === "草案")
-        row.append(
-          button(
-            "选择位置摆放",
-            () =>
-              void placement(p).catch((e) => (hint.textContent = e.message)),
-          ),
-        );
+        row.append(button("拿起摆放", () => placement(p)));
       if (p.mode === "batch") {
         const quantity = document.createElement("input"),
           price = document.createElement("input");
@@ -242,10 +248,25 @@ export function studio(
     );
     if (!v.market.length) $("marketWorks").textContent = "暂无在售作品";
   }
+  function addPlaced(
+    id: number,
+    blueprint: Blueprint,
+    pos: { x: number; y: number; z: number; yaw: number },
+  ) {
+    if (world.has(id)) return;
+    const pose = { blueprint, ...pos };
+    const obj = buildObject(pose);
+    obj.group.userData = { asset: `work:${id}`, display: blueprint.name };
+    world.set(id, { ...obj, solids: modelSolids(pose) });
+    scene.add(obj.group);
+  }
+  let worldSeq = 0;
   async function loadWorld() {
     if (!online || document.hidden) return;
     try {
-      const list: Product[] = await api("world");
+      const seq = ++worldSeq,
+        list: Product[] = await api("world");
+      if (seq !== worldSeq) return;
       const kept = new Set<number>();
       for (const p of list) {
         const h = plots[p.home],
@@ -258,14 +279,7 @@ export function studio(
         if (!pos || Math.hypot(pos.x - player.x, pos.z - player.z) > 210)
           continue;
         kept.add(p.id);
-        if (world.has(p.id)) continue;
-        const obj = buildObject({ blueprint: p.blueprint, ...pos });
-        obj.group.userData = {
-          asset: `work:${p.id}`,
-          display: p.blueprint.name,
-        };
-        world.set(p.id, obj);
-        scene.add(obj.group);
+        addPlaced(p.id, p.blueprint, pos);
       }
       for (const [id, obj] of world)
         if (!kept.has(id)) {
@@ -300,7 +314,6 @@ export function studio(
     dlg.showModal();
     refresh().catch((e) => (hint.textContent = e.message));
   }
-  $("openStudio").onclick = () => show();
   $("renameAsset").onclick = () =>
     void perform(async () => {
       const label = field("assetLabel").value.trim();
@@ -331,21 +344,63 @@ export function studio(
       hint.textContent = `草案已保存 · 本次 ${result.tokens} token`;
     });
   };
-  const placement = placementUI(api, async () => {
-    hint.textContent = "已摆放并保存";
-    await refresh();
-    await loadWorld();
-  });
+  setupRegionGrants(api);
   const quick = $("quickCreate") as HTMLDialogElement;
+  const arrangement = scenePlacement(
+    {
+      ...view3d,
+      scene,
+      player,
+      query(area) {
+        const found = view3d.query(area);
+        for (const obj of world.values())
+          for (const b of obj.solids)
+            if (inFootprint(b, area)) found.solids.push(b);
+        return found;
+      },
+    },
+    async (p, pose) => {
+      const { x, y, z, yaw } = pose;
+      await api("place", { id: p.id, position: { x, y, z, yaw } });
+      // Add the confirmed item in the same frame as the preview is retired.
+      ++worldSeq;
+      addPlaced(p.id, p.blueprint, { x, y, z, yaw });
+    },
+    async () => {
+      const areas: { home: Volume; granted: Region[] } = await api("regions");
+      return [areas.home, ...areas.granted.map((r) => r.volume)];
+    },
+  );
+  function placement(product: SceneProduct) {
+    if (arrangement.active()) return;
+    if (quick.open) quick.close();
+    if (dlg.open) dlg.close();
+    arrangement.start(product);
+  }
   const launchNew = conversation(api, view.preview, placement, () => {
     release();
     if (dlg.open) dlg.close();
   });
   $("quickOpen").onclick = () => launchNew();
+  const tray = workTray(
+    async () => (await api("mine")).mine as Product[],
+    placement,
+    () => show(),
+    () => launchNew(),
+  );
+  function openTray() {
+    if (!online || !arrangement.cancel()) return;
+    release();
+    tray.open();
+  }
+  $("openStudio").onclick = openTray;
   return {
+    arrangement,
+    tray,
+    openTray,
     newItem: launchNew,
     fromSelection: show,
-    open: () => dlg.open || quick.open,
+    open: () => dlg.open || quick.open || tray.visible(),
     blocks: (x: number, z: number, y: number) =>
       [...world.values()].some((o) => o.blocks(x, z, y)),
   };
